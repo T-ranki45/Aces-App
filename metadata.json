@@ -1,0 +1,6 @@
+{
+  "name": "Aces Network",
+  "description": "A modern, high-contrast social platform and community hub powered by Aces_made_it.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
