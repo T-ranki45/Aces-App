@@ -70,16 +70,15 @@ service cloud.firestore {
     // User profiles
     match /users/{userId} {
       allow read: if true;
-      allow create: if request.auth != null && request.auth.uid == userId && isValidId(userId) && isValidUser(incoming()) && incoming().id == userId;
-      allow update: if request.auth != null && request.auth.uid == userId && isValidId(userId) && isValidUser(incoming()) && incoming().id == userId;
+      allow create, update: if request.auth != null && request.auth.uid == userId && isValidUser(incoming()) && incoming().id == userId;
       allow delete: if request.auth != null && request.auth.uid == userId;
     }
 
     // Normalized username registry for unique reservation
     match /usernames/{username} {
       allow read: if true;
-      allow create: if request.auth != null && isValidId(username) && incoming().uid == request.auth.uid;
-      allow update: if request.auth != null && isValidId(username) && incoming().uid == request.auth.uid && existing().uid == request.auth.uid;
+      allow create: if request.auth != null && incoming().uid == request.auth.uid;
+      allow update: if request.auth != null && incoming().uid == request.auth.uid && existing().uid == request.auth.uid;
       allow delete: if request.auth != null && existing().uid == request.auth.uid;
     }
 

@@ -76,6 +76,7 @@ export const AuthView: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [signUpError, setSignUpError] = useState<{ code: string; message: string } | null>(null);
 
   const [title, setTitle] = useState('Aces Creator');
   const [bio, setBio] = useState('Building the future on Aces Network ✨');
@@ -217,6 +218,7 @@ export const AuthView: React.FC = () => {
     const finalHandle = normalizeHandle(username);
 
     setIsSubmitting(true);
+    setSignUpError(null);
     try {
       await signUpWithEmail(email.trim(), password, {
         name: fullName,
@@ -228,12 +230,33 @@ export const AuthView: React.FC = () => {
         preferenceEnabled: true
       });
     } catch (err: any) {
-      console.error('Sign up error:', err);
       if (err?.code === 'auth/email-already-in-use') {
+        console.warn('Sign up notice: email already registered:', email);
+        setSignUpError({
+          code: 'auth/email-already-in-use',
+          message: 'This email is already registered. You can log in directly or reset your password.'
+        });
         showToast('This email is already registered. Please log in or reset your password.', 'info');
       } else if (err?.code === 'auth/weak-password') {
+        console.warn('Sign up notice: weak password');
+        setSignUpError({
+          code: 'auth/weak-password',
+          message: 'Password is too weak. Please use at least 8 characters.'
+        });
         showToast('Password is too weak. Please use at least 8 characters.', 'info');
+      } else if (err?.code === 'auth/operation-not-allowed') {
+        console.warn('Sign up notice: Email/Password provider not enabled in Firebase');
+        setSignUpError({
+          code: 'auth/operation-not-allowed',
+          message: 'Email/Password sign-in provider is disabled in your Firebase project. Please enable "Email/Password" in Firebase Console > Authentication > Sign-in method.'
+        });
+        showToast('Email/Password provider is disabled in Firebase Console. Enable it under Authentication > Sign-in method.', 'info');
       } else {
+        console.warn('Sign up notice:', err?.message || err);
+        setSignUpError({
+          code: err?.code || 'error',
+          message: err?.message || 'Failed to create account. Please try again.'
+        });
         showToast(err?.message || 'Failed to create account. Please try again.', 'info');
       }
     } finally {
@@ -252,7 +275,7 @@ export const AuthView: React.FC = () => {
     try {
       await loginWithEmail(loginIdentifier.trim(), loginPassword);
     } catch (err: any) {
-      console.error('Login error:', err);
+      console.warn('Login notice:', err?.message || err);
       if (err?.code === 'auth/invalid-credential' || err?.code === 'auth/user-not-found' || err?.code === 'auth/wrong-password') {
         showToast('Invalid email/username or password. Please try again.', 'info');
       } else {
@@ -876,7 +899,10 @@ export const AuthView: React.FC = () => {
                     required
                     placeholder="alex@example.com"
                     value={email}
-                    onChange={e => setEmail(e.target.value)}
+                    onChange={e => {
+                      setEmail(e.target.value);
+                      if (signUpError) setSignUpError(null);
+                    }}
                     className="w-full px-4 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm focus:outline-none focus:border-purple-500"
                   />
                 </div>
@@ -1071,6 +1097,48 @@ export const AuthView: React.FC = () => {
                     </button>
                   </div>
                 </div>
+
+                {signUpError && (
+                  <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-left space-y-2">
+                    <div className="flex items-start gap-2.5">
+                      <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                      <div className="flex-1">
+                        <p className="text-xs font-bold text-amber-200">
+                          {signUpError.code === 'auth/email-already-in-use' ? 'Email already registered' : 'Registration Notice'}
+                        </p>
+                        <p className="text-[11px] text-zinc-300 mt-0.5">
+                          {signUpError.message}
+                        </p>
+                        {signUpError.code === 'auth/email-already-in-use' && (
+                          <div className="flex items-center gap-3 mt-2.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setLoginIdentifier(email.trim());
+                                setViewMode('login');
+                                setSignUpError(null);
+                              }}
+                              className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition-colors cursor-pointer"
+                            >
+                              Log In Instead
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setForgotIdentifier(email.trim());
+                                setViewMode('forgot-password');
+                                setSignUpError(null);
+                              }}
+                              className="text-xs text-purple-300 hover:text-white font-semibold underline cursor-pointer"
+                            >
+                              Reset Password
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 <button
                   type="submit"
