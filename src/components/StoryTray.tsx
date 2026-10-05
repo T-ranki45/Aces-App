@@ -6,87 +6,83 @@ export const StoryTray: React.FC = () => {
   const { stories, currentUser, setActiveStoryIndex, addStory } = useApp();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (evt) => {
-        if (evt.target?.result) {
-          addStory(evt.target.result as string, 'New story highlight');
-        }
-      };
-      reader.readAsDataURL(file);
-    }
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = loadEvent => {
+      if (loadEvent.target?.result) {
+        addStory(loadEvent.target.result as string, 'New story highlight');
+      }
+    };
+    reader.readAsDataURL(file);
+    event.target.value = '';
   };
 
+  const fallbackAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80';
+
   return (
-    <div className="w-full bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-4 shadow-sm overflow-hidden mb-6">
-      <div className="flex items-center justify-between mb-3 px-1">
-        <h2 className="text-xs font-bold text-zinc-300 uppercase tracking-wider font-display flex items-center gap-1.5">
-          <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-          <span>Pulse Stories & Highlights</span>
+    <section className="w-full" aria-label="Stories and highlights">
+      <div className="mb-3 flex items-center justify-between gap-3 px-1">
+        <h2 className="flex items-center gap-1.5 text-xs font-bold text-zinc-200">
+          <Sparkles className="h-3.5 w-3.5 text-purple-300" /> Stories
         </h2>
-        <span className="text-[10px] text-zinc-500 font-mono">24h Highlights</span>
+        <span className="text-[10px] text-zinc-500">Highlights · 24h</span>
       </div>
 
-      <div className="flex items-center gap-3.5 overflow-x-auto pb-1 scrollbar-none">
-        
-        {/* Create Story Button */}
-        <div 
+      <div className="flex snap-x gap-4 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <button
+          type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="flex flex-col items-center gap-1.5 shrink-0 cursor-pointer group"
+          className="flex min-w-[4.5rem] shrink-0 snap-start flex-col items-center gap-2 rounded-2xl p-1 text-center transition-colors hover:bg-white/[0.04] active:scale-95"
+          aria-label="Add to your story"
         >
-          <input
-            type="file"
-            ref={fileInputRef}
-            onChange={handleFileUpload}
-            accept="image/*"
-            className="hidden"
-          />
-          <div className="relative w-16 h-16 rounded-full p-0.5 border-2 border-dashed border-purple-500/50 group-hover:border-purple-400 transition-colors flex items-center justify-center bg-zinc-950">
+          <span className="relative block h-[4.25rem] w-[4.25rem] rounded-full border border-dashed border-purple-300/60 p-1">
             <img
-              src={currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'}
-              alt={currentUser?.name}
+              src={currentUser?.avatar || fallbackAvatar}
+              alt=""
               referrerPolicy="no-referrer"
-              className="w-full h-full rounded-full object-cover opacity-70 group-hover:opacity-90 transition-opacity"
+              className="h-full w-full rounded-full object-cover opacity-80"
             />
-            <div className="absolute inset-0 flex items-center justify-center bg-black/40 rounded-full">
-              <span className="p-1 rounded-full bg-purple-600 text-white shadow-md group-hover:scale-110 transition-transform">
-                <Plus className="w-4 h-4" />
-              </span>
-            </div>
-          </div>
-          <span className="text-[11px] font-semibold text-zinc-300 truncate max-w-[70px]">
-            Your Story
+            <span className="absolute bottom-0 right-0 flex h-6 w-6 items-center justify-center rounded-full border-2 border-zinc-950 bg-purple-500 text-white shadow-lg shadow-purple-950/50">
+              <Plus className="h-3.5 w-3.5" />
+            </span>
           </span>
-        </div>
+          <span className="max-w-[4.75rem] truncate text-[10px] font-semibold text-zinc-300">Your story</span>
+        </button>
+        <input
+          type="file"
+          ref={fileInputRef}
+          onChange={handleFileUpload}
+          accept="image/*"
+          className="hidden"
+          aria-label="Choose a story image"
+        />
 
-        {/* Existing Story List */}
         {stories.map((story, index) => (
-          <div
+          <button
             key={story.id}
+            type="button"
             onClick={() => setActiveStoryIndex(index)}
-            className="flex flex-col items-center gap-1.5 shrink-0 cursor-pointer group"
+            className="flex min-w-[4.5rem] shrink-0 snap-start flex-col items-center gap-2 rounded-2xl p-1 text-center transition-colors hover:bg-white/[0.04] active:scale-95"
+            aria-label={`View ${story.userName}'s story`}
           >
-            <div className={`relative w-16 h-16 rounded-full p-0.5 ${
-              story.isUnread 
-                ? 'bg-gradient-to-tr from-purple-500 via-pink-500 to-indigo-400 glow-purple animate-pulse' 
-                : 'bg-zinc-800'
+            <span className={`block h-[4.25rem] w-[4.25rem] rounded-full p-[2px] ${story.isUnread
+              ? 'bg-gradient-to-tr from-purple-400 via-pink-400 to-indigo-300 shadow-lg shadow-purple-950/40'
+              : 'bg-zinc-700'
             }`}>
               <img
-                src={story.userAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'}
-                alt={story.userName}
+                src={story.userAvatar || fallbackAvatar}
+                alt=""
                 referrerPolicy="no-referrer"
-                className="w-full h-full rounded-full object-cover border-2 border-zinc-950 group-hover:scale-105 transition-transform"
+                className="h-full w-full rounded-full border-2 border-zinc-950 object-cover"
               />
-            </div>
-            <span className="text-[11px] font-medium text-zinc-300 truncate max-w-[72px] group-hover:text-purple-300 transition-colors">
-              @{story.userHandle}
             </span>
-          </div>
+            <span className="max-w-[4.75rem] truncate text-[10px] font-medium text-zinc-300">@{story.userHandle}</span>
+          </button>
         ))}
-
       </div>
-    </div>
+    </section>
   );
 };
