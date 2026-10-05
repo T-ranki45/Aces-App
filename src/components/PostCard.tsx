@@ -3,7 +3,7 @@ import { Post } from '../types';
 import { useApp } from '../context/AppContext';
 import { 
   Heart, MessageSquare, Bookmark, Share2, ShieldCheck, 
-  Sparkles, MoreHorizontal, Send, Copy, Check, BarChart2, Code 
+  Sparkles, MoreHorizontal, Send, Copy, Check, BarChart2, Code, Crown 
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -68,13 +68,13 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
         <div className="flex items-center gap-3 cursor-pointer group" onClick={handleAuthorClick}>
           <div className="relative shrink-0">
             <img
-              src={post.authorAvatar}
+              src={post.authorAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'}
               alt={post.authorName}
               referrerPolicy="no-referrer"
               className="w-10 h-10 rounded-full object-cover border border-zinc-700 group-hover:border-purple-400 transition-colors"
             />
             {isAuthorVip && isAuthorVerified && (
-              <span className="absolute -bottom-1 -right-1 p-0.5 rounded-full bg-purple-600 text-white shadow">
+              <span className="absolute -bottom-1 -right-1 p-0.5 rounded-full bg-cyan-400 text-zinc-950 shadow">
                 <Sparkles className="w-2.5 h-2.5" />
               </span>
             )}
@@ -85,10 +85,33 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
               <span className="font-bold text-sm text-zinc-100 group-hover:text-purple-300 transition-colors">
                 {post.authorName}
               </span>
-              {isAuthorVerified && <ShieldCheck className="w-4 h-4 text-purple-400 shrink-0" />}
               {isAuthorVip && isAuthorVerified && (
-                <span className="px-1.5 py-0.2 text-[9px] font-extrabold rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                  VIP
+                <>
+                  <span 
+                    className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-cyan-400 text-zinc-950 shadow-sm shrink-0" 
+                    title="TikTok-Style Verified Creator (1K+ Followers)"
+                  >
+                    <Check className="w-2.5 h-2.5 stroke-[3]" />
+                  </span>
+                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 text-[9px] font-black rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 text-zinc-950 uppercase tracking-wider">
+                    <Crown className="w-2.5 h-2.5 text-zinc-950" />
+                    VIP
+                  </span>
+                </>
+              )}
+              {postAuthorUser?.preference && postAuthorUser.preferenceEnabled !== false && (
+                <span className={`px-1.5 py-0.2 text-[9px] font-extrabold rounded border ${
+                  postAuthorUser.preference === 'Gaming'
+                    ? 'bg-red-500/15 text-red-400 border-red-500/30'
+                    : postAuthorUser.preference === 'Developers'
+                    ? 'bg-purple-500/15 text-purple-400 border-purple-500/30'
+                    : postAuthorUser.preference === 'Crypto'
+                    ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                    : postAuthorUser.preference === 'Novels & Study'
+                    ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                    : 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30'
+                }`}>
+                  {postAuthorUser.preference === 'Gaming' ? '🎮 Gaming' : postAuthorUser.preference === 'Developers' ? '💻 Dev' : postAuthorUser.preference === 'Crypto' ? '🪙 Crypto' : postAuthorUser.preference === 'Novels & Study' ? '📖 Study' : '📰 News'}
                 </span>
               )}
               <span className="text-xs text-zinc-500">@{post.authorHandle}</span>
@@ -305,7 +328,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
             {/* Comment Form */}
             <form onSubmit={handleCommentSubmit} className="flex items-center gap-2">
               <img
-                src={currentUser?.avatar}
+                src={currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'}
                 alt={currentUser?.name}
                 referrerPolicy="no-referrer"
                 className="w-7 h-7 rounded-full object-cover shrink-0"
@@ -334,7 +357,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
                   <div key={c.id} className="flex items-start justify-between gap-2 text-xs">
                     <div className="flex items-start gap-2 min-w-0">
                       <img
-                        src={c.authorAvatar}
+                        src={c.authorAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'}
                         alt={c.authorName}
                         referrerPolicy="no-referrer"
                         className="w-6 h-6 rounded-full object-cover shrink-0 mt-0.5"

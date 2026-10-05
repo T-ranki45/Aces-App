@@ -1,0 +1,152 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile in Aces Network",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "handle": { "type": "string", "maxLength": 50 },
+        "avatar": { "type": "string", "maxLength": 500 },
+        "banner": { "type": "string", "maxLength": 500 },
+        "bio": { "type": "string", "maxLength": 500 },
+        "isVip": { "type": "boolean" },
+        "isVerified": { "type": "boolean" },
+        "title": { "type": "string", "maxLength": 50 },
+        "location": { "type": "string", "maxLength": 100 },
+        "website": { "type": "string", "maxLength": 200 },
+        "followersCount": { "type": "number" },
+        "followingCount": { "type": "number" },
+        "status": { "type": "string", "maxLength": 20 },
+        "statusMessage": { "type": "string", "maxLength": 200 },
+        "role": { "type": "string", "maxLength": 50 },
+        "preference": { "type": "string", "maxLength": 50 },
+        "preferenceEnabled": { "type": "boolean" },
+        "badges": { "type": "array" }
+      },
+      "required": ["id", "name", "handle"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "A social post created by a creator",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "authorHandle": { "type": "string", "maxLength": 50 },
+        "authorAvatar": { "type": "string", "maxLength": 500 },
+        "authorIsVerified": { "type": "boolean" },
+        "authorIsVip": { "type": "boolean" },
+        "authorTitle": { "type": "string", "maxLength": 50 },
+        "content": { "type": "string", "maxLength": 5000 },
+        "mediaUrl": { "type": "string", "maxLength": 500 },
+        "mediaType": { "type": "string", "maxLength": 20 },
+        "tags": { "type": "array" },
+        "timestamp": { "type": "string", "maxLength": 50 },
+        "likesCount": { "type": "number" },
+        "commentsCount": { "type": "number" },
+        "sharesCount": { "type": "number" },
+        "category": { "type": "string", "maxLength": 50 },
+        "comments": { "type": "array" },
+        "pollOptions": { "type": "array" },
+        "pollTotalVotes": { "type": "number" }
+      },
+      "required": ["id", "authorId", "content"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "Ephemeral story post",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "userHandle": { "type": "string", "maxLength": 50 },
+        "userAvatar": { "type": "string", "maxLength": 500 },
+        "userIsVerified": { "type": "boolean" },
+        "mediaUrl": { "type": "string", "maxLength": 500 },
+        "mediaType": { "type": "string", "maxLength": 20 },
+        "caption": { "type": "string", "maxLength": 500 },
+        "timestamp": { "type": "string", "maxLength": 50 },
+        "viewsCount": { "type": "number" }
+      },
+      "required": ["id", "userId", "mediaUrl"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Chat message inside a community server channel",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "channelId": { "type": "string", "maxLength": 128 },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "authorHandle": { "type": "string", "maxLength": 50 },
+        "authorAvatar": { "type": "string", "maxLength": 500 },
+        "authorIsVerified": { "type": "boolean" },
+        "authorIsVip": { "type": "boolean" },
+        "content": { "type": "string", "maxLength": 3000 },
+        "timestamp": { "type": "string", "maxLength": 50 },
+        "mediaUrl": { "type": "string", "maxLength": 500 },
+        "reactions": { "type": "array" }
+      },
+      "required": ["id", "channelId", "authorId", "content"]
+    },
+    "DirectMessage": {
+      "title": "DirectMessage",
+      "description": "Direct message communication",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "threadId": { "type": "string", "maxLength": 128 },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "receiverId": { "type": "string", "maxLength": 128 },
+        "content": { "type": "string", "maxLength": 3000 },
+        "timestamp": { "type": "string", "maxLength": 50 },
+        "mediaUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "maxLength": 20 }
+      },
+      "required": ["id", "threadId", "senderId", "receiverId", "content"]
+    },
+    "Follow": {
+      "title": "Follow",
+      "description": "Represents a follow relationship between two users",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "followerId": { "type": "string", "maxLength": 128 },
+        "followingId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "followerId", "followingId"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles"
+    },
+    "posts/{postId}": {
+      "schema": { "$ref": "#/entities/Post" },
+      "description": "Posts created by network users"
+    },
+    "stories/{storyId}": {
+      "schema": { "$ref": "#/entities/Story" },
+      "description": "Ephemeral user stories"
+    },
+    "channelMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages sent to server channels"
+    },
+    "directMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/DirectMessage" },
+      "description": "Direct message communications"
+    },
+    "follows/{followId}": {
+      "schema": { "$ref": "#/entities/Follow" },
+      "description": "Follow relationships between users"
+    }
+  }
+}

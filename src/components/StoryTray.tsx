@@ -45,7 +45,7 @@ export const StoryTray: React.FC = () => {
           />
           <div className="relative w-16 h-16 rounded-full p-0.5 border-2 border-dashed border-purple-500/50 group-hover:border-purple-400 transition-colors flex items-center justify-center bg-zinc-950">
             <img
-              src={currentUser?.avatar}
+              src={currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'}
               alt={currentUser?.name}
               referrerPolicy="no-referrer"
               className="w-full h-full rounded-full object-cover opacity-70 group-hover:opacity-90 transition-opacity"
@@ -74,7 +74,7 @@ export const StoryTray: React.FC = () => {
                 : 'bg-zinc-800'
             }`}>
               <img
-                src={story.userAvatar}
+                src={story.userAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'}
                 alt={story.userName}
                 referrerPolicy="no-referrer"
                 className="w-full h-full rounded-full object-cover border-2 border-zinc-950 group-hover:scale-105 transition-transform"

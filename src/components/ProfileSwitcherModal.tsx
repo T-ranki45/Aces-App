@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { ShieldCheck, Sparkles, RefreshCw, X, UserCheck, UserPlus, Crown, Plus } from 'lucide-react';
+import { ShieldCheck, Sparkles, RefreshCw, X, UserCheck, UserPlus, Crown, Plus, Trash2, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 export const ProfileSwitcherModal: React.FC = () => {
   const { 
     currentUser, users, switchProfile, addUser,
     isProfileSwitcherOpen, setIsProfileSwitcherOpen, 
-    resetToDefaultData 
+    resetToDefaultData, deleteUserAccount, deleteAllAccounts
   } = useApp();
 
   const [isCreating, setIsCreating] = useState(false);
@@ -73,87 +73,134 @@ export const ProfileSwitcherModal: React.FC = () => {
             <>
               {/* Account Cards */}
               <div className="mt-4 space-y-2.5 max-h-[320px] overflow-y-auto pr-1">
-                {users.map(user => {
-                  const isActive = user.id === currentUser?.id;
-                  return (
-                    <button
-                      key={user.id}
-                      onClick={() => switchProfile(user.id)}
-                      className={`w-full flex items-center justify-between p-3.5 rounded-xl border transition-all text-left group ${
-                        isActive 
-                          ? 'bg-purple-950/30 border-purple-500/50 text-zinc-100 glow-purple' 
-                          : 'bg-zinc-950/60 border-zinc-800/80 text-zinc-300 hover:border-zinc-700 hover:bg-zinc-800/40'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="relative shrink-0">
-                          <img
-                            src={user.avatar}
-                            alt={user.name}
-                            referrerPolicy="no-referrer"
-                            className="w-11 h-11 rounded-full object-cover border border-zinc-700"
-                          />
-                          {user.isVip && user.isVerified && (
-                            <span className="absolute -bottom-1 -right-1 p-0.5 rounded-full bg-purple-600 text-white shadow">
-                              <Sparkles className="w-3 h-3" />
-                            </span>
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-semibold text-sm text-zinc-100 truncate group-hover:text-purple-300 transition-colors">
-                              {user.name}
-                            </span>
-                            {user.isVerified && (
-                              <ShieldCheck className="w-4 h-4 text-purple-400 shrink-0" />
-                            )}
+                {users.length === 0 ? (
+                  <div className="py-8 px-4 text-center border border-dashed border-zinc-800 rounded-2xl bg-zinc-950/40 space-y-2">
+                    <div className="w-10 h-10 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-500 flex items-center justify-center mx-auto">
+                      <UserCheck className="w-5 h-5" />
+                    </div>
+                    <p className="text-sm font-semibold text-zinc-300">No accounts in database</p>
+                    <p className="text-xs text-zinc-500">Every old account and bot profile has been permanently deleted.</p>
+                  </div>
+                ) : (
+                  users.map(user => {
+                    const isActive = user.id === currentUser?.id;
+                    return (
+                      <div
+                        key={user.id}
+                        className={`w-full flex items-center justify-between p-3.5 rounded-xl border transition-all text-left ${
+                          isActive 
+                            ? 'bg-purple-950/30 border-purple-500/50 text-zinc-100 glow-purple' 
+                            : 'bg-zinc-950/60 border-zinc-800/80 text-zinc-300 hover:border-zinc-700 hover:bg-zinc-800/40'
+                        }`}
+                      >
+                        <div 
+                          onClick={() => switchProfile(user.id)}
+                          className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer"
+                        >
+                          <div className="relative shrink-0">
+                            <img
+                              src={user.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'}
+                              alt={user.name}
+                              referrerPolicy="no-referrer"
+                              className="w-11 h-11 rounded-full object-cover border border-zinc-700"
+                            />
                             {user.isVip && user.isVerified && (
-                              <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                                VIP
+                              <span className="absolute -bottom-1 -right-1 p-0.5 rounded-full bg-cyan-400 text-zinc-950 shadow">
+                                <Sparkles className="w-2.5 h-2.5" />
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-zinc-400 truncate">@{user.handle} • {user.title}</p>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-semibold text-sm text-zinc-100 truncate hover:text-purple-300 transition-colors">
+                                {user.name}
+                              </span>
+                              {user.isVip && user.isVerified && (
+                                <>
+                                  <span 
+                                    className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-cyan-400 text-zinc-950 shadow-sm shrink-0" 
+                                    title="TikTok-Style Verified Creator (1K+ Followers)"
+                                  >
+                                    <Check className="w-2 h-2 stroke-[3]" />
+                                  </span>
+                                  <span className="px-1.5 py-0.2 text-[9px] font-black rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 text-zinc-950 uppercase tracking-wider">
+                                    VIP
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                            <p className="text-xs text-zinc-400 truncate">@{user.handle} • {user.followersCount.toLocaleString()} followers</p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0 ml-2">
+                          {isActive ? (
+                            <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-purple-500/20 text-purple-300 text-xs font-semibold border border-purple-500/40">
+                              <UserCheck className="w-3.5 h-3.5" />
+                              Active
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => switchProfile(user.id)}
+                              className="px-3 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-zinc-100 text-xs font-medium transition-colors cursor-pointer"
+                            >
+                              Select
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteUserAccount(user.id);
+                            }}
+                            className="p-1.5 rounded-lg bg-zinc-900 hover:bg-red-950/60 border border-zinc-800 hover:border-red-500/40 text-zinc-500 hover:text-red-400 transition-colors cursor-pointer"
+                            title="Delete entire account"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         </div>
                       </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        {isActive ? (
-                          <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-purple-500/20 text-purple-300 text-xs font-semibold border border-purple-500/40">
-                            <UserCheck className="w-3.5 h-3.5" />
-                            Active
-                          </span>
-                        ) : (
-                          <span className="px-3 py-1 rounded-lg bg-zinc-800 text-zinc-300 text-xs font-medium group-hover:bg-zinc-700 group-hover:text-zinc-100 transition-colors">
-                            Select
-                          </span>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
+                    );
+                  })
+                )}
               </div>
 
               {/* Action Bar */}
-              <div className="mt-4 pt-3 border-t border-zinc-800/80 flex items-center justify-between gap-3">
+              <div className="mt-4 pt-3 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-2.5">
                 <button
                   onClick={() => setIsCreating(true)}
                   className="flex items-center gap-2 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition-all cursor-pointer shadow-lg shadow-purple-900/30"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>Create New Account</span>
+                  <span>Create Account</span>
                 </button>
 
-                <button
-                  onClick={() => {
-                    resetToDefaultData();
-                    setIsProfileSwitcherOpen(false);
-                  }}
-                  className="flex items-center gap-1.5 px-3 py-2 text-xs text-zinc-400 hover:text-purple-300 transition-colors"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  Clear & Reset App
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      deleteAllAccounts();
+                      setIsProfileSwitcherOpen(false);
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-400 hover:text-red-300 hover:bg-red-950/40 rounded-xl transition-colors border border-red-500/30 cursor-pointer"
+                    title="Delete all accounts from database"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete Every Entire Account</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      resetToDefaultData();
+                      setIsProfileSwitcherOpen(false);
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-2 text-xs text-zinc-400 hover:text-purple-300 transition-colors cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Reset</span>
+                  </button>
+                </div>
               </div>
             </>
           ) : (

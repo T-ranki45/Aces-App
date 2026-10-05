@@ -1,5 +1,15 @@
 export type UserStatus = 'online' | 'in_atelier' | 'away' | 'offline';
 
+export interface CryptoSignal {
+  pair: string;
+  type: 'LONG' | 'SHORT';
+  entryPrice: string;
+  targetPrice: string;
+  stopLoss: string;
+  leverage?: string;
+  notes?: string;
+}
+
 export interface User {
   id: string;
   name: string;
@@ -12,15 +22,29 @@ export interface User {
   title: string;
   location?: string;
   website?: string;
+  github?: string;
+  twitter?: string;
+  discord?: string;
+  pronouns?: string;
+  themeColor?: string;
   followersCount: number;
   followingCount: number;
   status: UserStatus;
   statusMessage?: string;
   role: string;
   badges: string[];
-  preference?: 'Gaming' | 'Latest News' | 'Reading' | null;
+  preference?: 'Gaming' | 'Latest News' | 'Novels & Study' | 'Developers' | 'Crypto' | null;
   preferenceEnabled?: boolean;
+  preferenceJoinedAt?: string;
+  isFollowing?: boolean;
   simulatedLikes?: number;
+}
+
+export interface Follow {
+  id: string;
+  followerId: string;
+  followingId: string;
+  createdAt: string;
 }
 
 export interface Story {
@@ -125,9 +149,11 @@ export interface ChatMessage {
   content: string;
   timestamp: string;
   codeSnippet?: {
+    title?: string;
     language: string;
     code: string;
   };
+  signalDetails?: CryptoSignal;
   mediaUrl?: string;
   reactions: Reaction[];
 }
@@ -149,6 +175,7 @@ export interface DirectMessage {
   timestamp: string;
   mediaUrl?: string;
   status: 'sent' | 'delivered' | 'read';
+  reactions?: Reaction[];
 }
 
 export interface TrendingTopic {

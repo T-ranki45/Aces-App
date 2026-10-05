@@ -121,7 +121,7 @@ export const StoryModal: React.FC = () => {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <img
-                  src={currentStory.userAvatar}
+                  src={currentStory.userAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'}
                   alt={currentStory.userName}
                   referrerPolicy="no-referrer"
                   className="w-9 h-9 rounded-full object-cover border border-white/20"

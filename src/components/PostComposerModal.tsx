@@ -113,7 +113,7 @@ export const PostComposerModal: React.FC = () => {
             {/* Author Banner */}
             <div className="flex items-center gap-3">
               <img
-                src={currentUser?.avatar}
+                src={currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'}
                 alt={currentUser?.name}
                 referrerPolicy="no-referrer"
                 className="w-10 h-10 rounded-full object-cover border border-zinc-700 shrink-0"

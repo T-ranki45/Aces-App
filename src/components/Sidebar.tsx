@@ -23,7 +23,7 @@ export const Sidebar: React.FC = () => {
     { id: 'servers', label: 'Community Hubs', icon: Hash },
     { id: 'explore', label: 'Explore & Discover', icon: Compass },
     { id: 'messages', label: 'Direct Messages', icon: MessageSquare, badge: totalUnreadDms > 0 ? totalUnreadDms : undefined },
-    { id: 'profile', label: 'VIP Profile', icon: User }
+    { id: 'profile', label: 'My Profile', icon: User }
   ];
 
   const handleNavClick = (tabId: ActiveTab) => {
@@ -72,71 +72,73 @@ export const Sidebar: React.FC = () => {
       <div className="pt-4 border-t border-zinc-800/80 space-y-2">
         <div className="flex items-center justify-between px-3">
           <p className="text-[10px] font-bold tracking-wider text-zinc-500 uppercase">
-            Topic Servers
+            Your Community Server
           </p>
           <button 
             onClick={() => setActiveTab('servers')}
             className="text-[10px] font-semibold text-purple-400 hover:underline"
           >
-            View All
+            Open Chat
           </button>
         </div>
 
         <div className="space-y-1">
           {servers
-            .filter(server => {
-              if (server.id === 'srv_gaming') {
-                return currentUser?.preference === 'Gaming' && currentUser?.preferenceEnabled !== false;
-              }
-              if (server.id === 'srv_news') {
-                return currentUser?.preference === 'Latest News' && currentUser?.preferenceEnabled !== false;
-              }
-              if (server.id === 'srv_reading') {
-                return currentUser?.preference === 'Reading' && currentUser?.preferenceEnabled !== false;
-              }
-              return true; // Other standard servers are always shown
-            })
+            .filter(server => !currentUser?.preference || server.category === currentUser.preference)
             .map(server => {
-              const isSelected = activeTab === 'servers' && activeServerId === server.id;
-              
-              // Custom glows based on server preference node archetype
-              let selectClass = 'bg-zinc-850 text-purple-300 border border-zinc-700/80';
-              if (isSelected) {
-                if (server.id === 'srv_gaming') {
-                  selectClass = 'bg-red-950/25 text-red-300 border border-red-500/40 shadow-[0_0_10px_rgba(239,68,68,0.25)]';
-                } else if (server.id === 'srv_news') {
-                  selectClass = 'bg-cyan-950/25 text-cyan-300 border border-cyan-500/40 shadow-[0_0_10px_rgba(6,182,212,0.25)]';
-                } else if (server.id === 'srv_reading') {
-                  selectClass = 'bg-emerald-950/25 text-emerald-300 border border-emerald-500/40 shadow-[0_0_10px_rgba(16,185,129,0.25)]';
-                }
+            const isSelected = activeTab === 'servers' && activeServerId === server.id;
+            const isUserEnrolled = currentUser?.preference === server.category && currentUser?.preferenceEnabled !== false;
+            
+            // Custom glows based on server preference node archetype
+            let selectClass = 'bg-purple-950/25 text-purple-300 border border-purple-500/40 shadow-[0_0_10px_rgba(168,85,247,0.25)]';
+            if (isSelected) {
+              if (server.id === 'srv_gaming') {
+                selectClass = 'bg-red-950/25 text-red-300 border border-red-500/40 shadow-[0_0_10px_rgba(239,68,68,0.25)]';
+              } else if (server.id === 'srv_dev') {
+                selectClass = 'bg-purple-950/25 text-purple-300 border border-purple-500/40 shadow-[0_0_10px_rgba(168,85,247,0.25)]';
+              } else if (server.id === 'srv_crypto') {
+                selectClass = 'bg-amber-950/25 text-amber-300 border border-amber-500/40 shadow-[0_0_10px_rgba(245,158,11,0.25)]';
+              } else if (server.id === 'srv_news') {
+                selectClass = 'bg-cyan-950/25 text-cyan-300 border border-cyan-500/40 shadow-[0_0_10px_rgba(6,182,212,0.25)]';
+              } else if (server.id === 'srv_reading') {
+                selectClass = 'bg-emerald-950/25 text-emerald-300 border border-emerald-500/40 shadow-[0_0_10px_rgba(16,185,129,0.25)]';
               }
+            }
 
-              return (
-                <button
-                  key={server.id}
-                  onClick={() => {
-                    setActiveServerId(server.id);
-                    if (server.channels.length > 0) {
-                      setActiveChannelId(server.channels[0].id);
-                    }
-                    setActiveTab('servers');
-                  }}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
-                    isSelected 
-                      ? selectClass 
-                      : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 truncate">
-                    <span className="text-base">{server.icon}</span>
-                    <span className="truncate">{server.name}</span>
-                  </div>
-                  <span className="text-[10px] text-zinc-500 font-mono">
-                    {(server.memberCount / 1000).toFixed(1)}k
+            return (
+              <button
+                key={server.id}
+                onClick={() => {
+                  setActiveServerId(server.id);
+                  if (server.channels.length > 0) {
+                    setActiveChannelId(server.channels[0].id);
+                  }
+                  setActiveTab('servers');
+                }}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                  isSelected 
+                    ? selectClass 
+                    : 'bg-zinc-900/60 border border-zinc-800/80 text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 truncate">
+                  <span className="text-lg">{server.icon}</span>
+                  <span className="truncate font-bold">{server.name}</span>
+                </div>
+                
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {isUserEnrolled && (
+                    <span className="px-1.5 py-0.5 text-[8px] font-black uppercase rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                      ENROLLED
+                    </span>
+                  )}
+                  <span className="text-[10px] text-zinc-400 font-mono">
+                    {server.memberCount >= 1000 ? `${(server.memberCount / 1000).toFixed(1)}k` : server.memberCount}
                   </span>
-                </button>
-              );
-            })}
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -176,14 +178,14 @@ export const Sidebar: React.FC = () => {
 
           <div className="flex items-center gap-2.5">
             <img
-              src={currentUser.avatar}
-              alt={currentUser.name}
+              src={currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'}
+              alt={currentUser?.name || 'User'}
               referrerPolicy="no-referrer"
               className="w-9 h-9 rounded-full object-cover border border-zinc-700"
             />
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-zinc-100 truncate">{currentUser.name}</p>
-              <p className="text-[10px] text-zinc-400 truncate">@{currentUser.handle}</p>
+              <p className="text-xs font-bold text-zinc-100 truncate">{currentUser?.name}</p>
+              <p className="text-[10px] text-zinc-400 truncate">@{currentUser?.handle}</p>
             </div>
           </div>
         </div>
