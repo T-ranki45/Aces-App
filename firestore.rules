@@ -1,123 +1,58 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
-    }
-
-    function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
-    }
-
-    function incoming() {
-      return request.resource.data;
-    }
-
-    function existing() {
-      return resource.data;
-    }
-
-    function isValidUser(data) {
-      return data.keys().hasAll(['id', 'name', 'handle'])
-          && data.id is string && data.id.size() <= 128
-          && data.name is string && data.name.size() <= 100
-          && data.handle is string && data.handle.size() <= 50;
-    }
-
-    function isValidPost(data) {
-      return data.keys().hasAll(['id', 'authorId', 'content'])
-          && data.id is string && data.id.size() <= 128
-          && data.authorId is string && data.authorId.size() <= 128
-          && data.content is string && data.content.size() <= 5000;
-    }
-
-    function isValidStory(data) {
-      return data.keys().hasAll(['id', 'userId', 'mediaUrl'])
-          && data.id is string && data.id.size() <= 128
-          && data.userId is string && data.userId.size() <= 128
-          && data.mediaUrl is string && data.mediaUrl.size() <= 1000;
-    }
-
-    function isValidChatMessage(data) {
-      return data.keys().hasAll(['id', 'channelId', 'authorId', 'content'])
-          && data.id is string && data.id.size() <= 128
-          && data.channelId is string && data.channelId.size() <= 128
-          && data.authorId is string && data.authorId.size() <= 128
-          && data.content is string && data.content.size() <= 3000;
-    }
-
-    function isValidDirectMessage(data) {
-      return data.keys().hasAll(['id', 'threadId', 'senderId', 'receiverId', 'content'])
-          && data.id is string && data.id.size() <= 128
-          && data.threadId is string && data.threadId.size() <= 128
-          && data.senderId is string && data.senderId.size() <= 128
-          && data.receiverId is string && data.receiverId.size() <= 128
-          && data.content is string && data.content.size() <= 3000;
-    }
-
-    function isValidFollow(data) {
-      return data.keys().hasAll(['id', 'followerId', 'followingId'])
-          && data.id is string && data.id.size() <= 128
-          && data.followerId is string && data.followerId.size() <= 128
-          && data.followingId is string && data.followingId.size() <= 128;
-    }
-
-    // Health-check / testing endpoint
-    match /test/{docId} {
-      allow read: if true;
-    }
-
-    // User profiles
+    function signedIn() { return request.auth != null; }
+    function owns(userId) { return signedIn() && request.auth.uid == userId; }
+    match /{document=**} { allow read, write: if false; }
+    match /test/{docId} { allow read: if true; }
     match /users/{userId} {
       allow read: if true;
-      allow create, update: if isValidId(userId) && isValidUser(incoming());
-      allow delete: if isValidId(userId);
+      allow create: if owns(userId) && request.resource.data.id == request.auth.uid && request.resource.data.keys().hasAll(['name','handle','email']) && request.resource.data.name is string && request.resource.data.handle is string && request.resource.data.email == request.auth.token.email;
+      allow update: if owns(userId) && request.resource.data.id == resource.data.id && request.resource.data.email == resource.data.email && request.resource.data.handle == resource.data.handle;
+      allow delete: if owns(userId);
     }
-
-    // Posts & Feed
+    match /usernameReservations/{handle} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if signedIn() && resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == request.auth.uid;
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+    match /phoneReservations/{phone} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.auth.token.phone_number == phone && request.resource.data.ownerId == request.auth.uid;
+      allow update: if signedIn() && resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == request.auth.uid;
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
     match /posts/{postId} {
       allow read: if true;
-      allow create, update: if isValidId(postId) && isValidPost(incoming());
-      allow delete: if isValidId(postId);
+      allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
+      allow update: if signedIn() && resource.data.authorId == request.auth.uid;
+      allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
     }
-
-    // Ephemeral Stories
     match /stories/{storyId} {
       allow read: if true;
-      allow create: if isValidId(storyId) && isValidStory(incoming());
-      allow delete: if isValidId(storyId);
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if signedIn() && resource.data.userId == request.auth.uid;
     }
-
-    // Community Server Channel Messages
     match /channelMessages/{messageId} {
-      allow read: if true;
-      allow create, update: if isValidId(messageId) && isValidChatMessage(incoming());
-      allow delete: if isValidId(messageId);
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
+      allow update, delete: if signedIn() && resource.data.authorId == request.auth.uid;
     }
-
-    // Direct Messages
     match /directMessages/{messageId} {
-      allow read: if true;
-      allow create, update: if isValidId(messageId) && isValidDirectMessage(incoming());
-      allow delete: if isValidId(messageId);
+      allow read: if signedIn() && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.senderId == request.auth.uid;
+      allow update: if signedIn() && resource.data.receiverId == request.auth.uid;
+      allow delete: if signedIn() && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
     }
-
-    // Follow relationships
     match /follows/{followId} {
-      allow read: if true;
-      allow create, update: if isValidId(followId) && isValidFollow(incoming());
-      allow delete: if isValidId(followId);
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.followerId == request.auth.uid;
+      allow update: if signedIn() && resource.data.followerId == request.auth.uid;
+      allow delete: if signedIn() && resource.data.followerId == request.auth.uid;
     }
-
-    // Legacy collections cleanup
-    match /chatMessages/{messageId} {
-      allow read, delete: if true;
-    }
-    match /dmThreads/{threadId} {
-      allow read, delete: if true;
-    }
-    match /accounts/{accId} {
-      allow read, delete: if true;
-    }
+    match /chatMessages/{messageId} { allow read, delete: if signedIn(); }
+    match /dmThreads/{threadId} { allow read, delete: if signedIn(); }
+    match /accounts/{accId} { allow read, delete: if signedIn(); }
   }
 }
