@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp, normalizeHandle } from '../context/AppContext';
+import { db, auth } from '../lib/firebase';
+import { doc, getDoc } from 'firebase/firestore';
 import { 
   Sparkles, 
   ChevronLeft, 
@@ -14,19 +16,20 @@ import {
   Lock, 
   User, 
   Mail, 
-  Phone, 
   Calendar, 
   RefreshCw, 
   KeyRound, 
   CheckCircle2,
   AlertCircle,
   ArrowRight,
-  UserCheck,
   ShieldCheck,
   Zap,
-  ImagePlus
+  ImagePlus,
+  Loader2,
+  Send,
+  LogOut
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 
 const PRESET_AVATARS = [
   'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80',
@@ -39,31 +42,40 @@ const PRESET_AVATARS = [
 ];
 
 export const AuthView: React.FC = () => {
-  const { signUp, login, users, setCurrentUserId, setIsAuthenticated, showToast } = useApp();
+  const { 
+    signUpWithEmail, 
+    loginWithEmail, 
+    loginWithGoogle, 
+    sendPasswordReset, 
+    checkEmailVerification, 
+    resendVerificationEmail, 
+    completeProfileSetup, 
+    cancelPendingAuth,
+    authPendingVerification, 
+    authPendingEmail, 
+    isProfileSetupRequired,
+    showToast 
+  } = useApp();
 
   const [viewMode, setViewMode] = useState<'welcome' | 'login' | 'signup' | 'forgot-password'>('welcome');
   const [signUpStep, setSignUpStep] = useState<number>(1);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
+  // Sign up form state
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [username, setUsername] = useState('');
   const [isUsernameAvailable, setIsUsernameAvailable] = useState<boolean | null>(null);
+  const [isCheckingUsername, setIsCheckingUsername] = useState<boolean>(false);
 
   const [birthYear, setBirthYear] = useState('2000');
   const [birthMonth, setBirthMonth] = useState('05');
   const [birthDay, setBirthDay] = useState('15');
   const [calculatedAge, setCalculatedAge] = useState<number | null>(null);
 
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-
-  const [verifyType, setVerifyType] = useState<'phone' | 'email'>('email');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [verificationCode, setVerificationCode] = useState('');
-  const [generatedCode, setGeneratedCode] = useState('');
-  const [isCodeSent, setIsCodeSent] = useState(false);
-  const [resendTimer, setResendTimer] = useState(0);
 
   const [title, setTitle] = useState('Aces Creator');
   const [bio, setBio] = useState('Building the future on Aces Network ✨');
@@ -72,6 +84,80 @@ export const AuthView: React.FC = () => {
   const [selectedPreference, setSelectedPreference] = useState<'Gaming' | 'Latest News' | 'Novels & Study' | 'Developers' | 'Crypto'>('Gaming');
 
   const authAvatarFileInputRef = useRef<HTMLInputElement>(null);
+
+  // Login form state
+  const [loginIdentifier, setLoginIdentifier] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+
+  // Forgot password form state
+  const [forgotIdentifier, setForgotIdentifier] = useState('');
+  const [isForgotSent, setIsForgotSent] = useState(false);
+
+  // Profile setup (for Google OAuth or missing profile)
+  const [setupName, setSetupName] = useState(auth.currentUser?.displayName || '');
+  const [setupHandle, setSetupHandle] = useState('');
+  const [setupPreference, setSetupPreference] = useState<'Gaming' | 'Latest News' | 'Novels & Study' | 'Developers' | 'Crypto'>('Gaming');
+  const [setupAvatar, setSetupAvatar] = useState(auth.currentUser?.photoURL || PRESET_AVATARS[0]);
+
+  // Verification resend cooldown
+  const [resendTimer, setResendTimer] = useState(0);
+
+  useEffect(() => {
+    if (resendTimer > 0) {
+      const timer = setTimeout(() => setResendTimer(resendTimer - 1), 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [resendTimer]);
+
+  // Auto-generate username from name if not filled
+  useEffect(() => {
+    if (firstName || lastName) {
+      const generated = normalizeHandle(firstName + (lastName ? '_' + lastName : ''));
+      if (generated && !username) {
+        setUsername(generated);
+      }
+    }
+  }, [firstName, lastName]);
+
+  // Check username availability in Firestore with debounce
+  useEffect(() => {
+    const cleanHandle = normalizeHandle(username);
+    if (!cleanHandle || cleanHandle.length < 3) {
+      setIsUsernameAvailable(null);
+      setIsCheckingUsername(false);
+      return;
+    }
+
+    setIsCheckingUsername(true);
+    const timeout = setTimeout(async () => {
+      try {
+        const uDoc = await getDoc(doc(db, 'usernames', cleanHandle));
+        setIsUsernameAvailable(!uDoc.exists());
+      } catch (err) {
+        console.warn('Username check notice:', err);
+        setIsUsernameAvailable(null);
+      } finally {
+        setIsCheckingUsername(false);
+      }
+    }, 350);
+
+    return () => clearTimeout(timeout);
+  }, [username]);
+
+  // Calculate age for 13+ requirement
+  useEffect(() => {
+    if (birthYear && birthMonth && birthDay) {
+      const birthDate = new Date(parseInt(birthYear), parseInt(birthMonth) - 1, parseInt(birthDay));
+      const today = new Date();
+      let age = today.getFullYear() - birthDate.getFullYear();
+      const monthDiff = today.getMonth() - birthDate.getMonth();
+      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+        age--;
+      }
+      setCalculatedAge(age);
+    }
+  }, [birthYear, birthMonth, birthDay]);
 
   const handleAuthAvatarGalleryUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -87,54 +173,6 @@ export const AuthView: React.FC = () => {
     }
   };
 
-  const [loginIdentifier, setLoginIdentifier] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
-  const [showLoginPassword, setShowLoginPassword] = useState(false);
-
-  const [forgotEmail, setForgotEmail] = useState('');
-  const [forgotStep, setForgotStep] = useState<1 | 2>(1);
-  const [forgotCode, setForgotCode] = useState('');
-  const [generatedForgotCode, setGeneratedForgotCode] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-
-  useEffect(() => {
-    if (firstName || lastName) {
-      const generated = (firstName + (lastName ? '_' + lastName : '')).toLowerCase().replace(/[^a-z0-9_]/g, '');
-      if (generated && !username) {
-        setUsername(generated);
-      }
-    }
-  }, [firstName, lastName]);
-
-  useEffect(() => {
-    if (!username.trim()) {
-      setIsUsernameAvailable(null);
-      return;
-    }
-    const exists = users.some(u => u.handle.toLowerCase() === username.trim().toLowerCase());
-    setIsUsernameAvailable(!exists);
-  }, [username, users]);
-
-  useEffect(() => {
-    if (birthYear && birthMonth && birthDay) {
-      const birthDate = new Date(parseInt(birthYear), parseInt(birthMonth) - 1, parseInt(birthDay));
-      const today = new Date();
-      let age = today.getFullYear() - birthDate.getFullYear();
-      const monthDiff = today.getMonth() - birthDate.getMonth();
-      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
-        age--;
-      }
-      setCalculatedAge(age);
-    }
-  }, [birthYear, birthMonth, birthDay]);
-
-  useEffect(() => {
-    if (resendTimer > 0) {
-      const timer = setTimeout(() => setResendTimer(resendTimer - 1), 1000);
-      return () => clearTimeout(timer);
-    }
-  }, [resendTimer]);
-
   const handleSignUpNext = () => {
     if (signUpStep === 1) {
       if (!firstName.trim()) {
@@ -144,99 +182,128 @@ export const AuthView: React.FC = () => {
       setSignUpStep(2);
     } else if (signUpStep === 2) {
       if (calculatedAge === null || calculatedAge < 13) {
-        showToast('You must be at least 13 years old to sign up', 'info');
+        showToast('You must be at least 13 years old to register on Aces Network', 'info');
         return;
       }
       setSignUpStep(3);
     } else if (signUpStep === 3) {
-      if (!username.trim()) {
-        showToast('Please pick a username', 'info');
+      const cleanHandle = normalizeHandle(username);
+      if (!cleanHandle || cleanHandle.length < 3) {
+        showToast('Please pick a username of at least 3 characters', 'info');
         return;
       }
       if (isUsernameAvailable === false) {
-        showToast('That username is taken. Try another!', 'info');
+        showToast('That username is already taken. Please try another!', 'info');
         return;
       }
       setSignUpStep(4);
     } else if (signUpStep === 4) {
+      if (!email.trim() || !email.includes('@')) {
+        showToast('Please enter a valid email address', 'info');
+        return;
+      }
       if (password.length < 8) {
         showToast('Password must be at least 8 characters long', 'info');
         return;
       }
       setSignUpStep(5);
-    } else if (signUpStep === 5) {
-      const target = verifyType === 'email' ? email.trim() : phone.trim();
-      if (!target) {
-        showToast(`Please enter your ${verifyType === 'email' ? 'email address' : 'phone number'}`, 'info');
-        return;
-      }
-      if (!isCodeSent) {
-        const rand = Math.floor(1000 + Math.random() * 9000).toString();
-        setGeneratedCode(rand);
-        setIsCodeSent(true);
-        setVerificationCode(rand); // Auto-fill code immediately so user is never stuck
-        setResendTimer(30);
-        showToast(`Verification code ${rand} dispatched to ${target}! Auto-filled for instant verification.`, 'success');
-        return;
-      }
-      if (verificationCode.trim() !== generatedCode && verificationCode.trim().length < 4) {
-        showToast('Please enter the 4-digit code shown above or tap Auto-Fill Code', 'info');
-        return;
-      }
-      setSignUpStep(6);
     }
   };
 
-  const handleInstantVerify = () => {
-    const target = verifyType === 'email' ? email.trim() : phone.trim();
-    if (!target) {
-      showToast(`Please enter your ${verifyType === 'email' ? 'email address' : 'phone number'} first`, 'info');
-      return;
-    }
-    const rand = generatedCode || Math.floor(1000 + Math.random() * 9000).toString();
-    setGeneratedCode(rand);
-    setVerificationCode(rand);
-    showToast(`Instant Verification confirmed for ${target}!`, 'success');
-    setSignUpStep(6);
-  };
-
-  const handleFinalSignUpSubmit = (e: React.FormEvent) => {
+  const handleFinalSignUpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const fullName = `${firstName.trim()} ${lastName.trim()}`.trim();
     const avatarUrl = customAvatar.trim() || selectedAvatar;
-    const finalHandle = username.trim().toLowerCase() || fullName.toLowerCase().replace(/\s+/g, '_');
+    const finalHandle = normalizeHandle(username);
 
-    signUp({
-      name: fullName,
-      handle: finalHandle,
-      title: title.trim() || 'Aces Creator',
-      bio: bio.trim() || 'Building the future on Aces Network ✨',
-      avatar: avatarUrl,
-      preference: selectedPreference,
-      preferenceEnabled: true,
-      isVip: false,
-      isVerified: false
-    });
+    setIsSubmitting(true);
+    try {
+      await signUpWithEmail(email.trim(), password, {
+        name: fullName,
+        handle: finalHandle,
+        title: title.trim() || 'Aces Creator',
+        bio: bio.trim() || 'Building the future on Aces Network ✨',
+        avatar: avatarUrl,
+        preference: selectedPreference,
+        preferenceEnabled: true
+      });
+    } catch (err: any) {
+      console.error('Sign up error:', err);
+      if (err?.code === 'auth/email-already-in-use') {
+        showToast('This email is already registered. Please log in or reset your password.', 'info');
+      } else if (err?.code === 'auth/weak-password') {
+        showToast('Password is too weak. Please use at least 8 characters.', 'info');
+      } else {
+        showToast(err?.message || 'Failed to create account. Please try again.', 'info');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!loginIdentifier.trim()) {
-      showToast('Please enter your username, email, or phone', 'info');
+    if (!loginIdentifier.trim() || !loginPassword) {
+      showToast('Please enter your username or email and password', 'info');
       return;
     }
 
-    const matchedUser = users.find(
-      u => u.handle.toLowerCase() === loginIdentifier.trim().toLowerCase() ||
-           u.name.toLowerCase() === loginIdentifier.trim().toLowerCase()
-    );
+    setIsSubmitting(true);
+    try {
+      await loginWithEmail(loginIdentifier.trim(), loginPassword);
+    } catch (err: any) {
+      console.error('Login error:', err);
+      if (err?.code === 'auth/invalid-credential' || err?.code === 'auth/user-not-found' || err?.code === 'auth/wrong-password') {
+        showToast('Invalid email/username or password. Please try again.', 'info');
+      } else {
+        showToast(err?.message || 'Login failed. Please try again.', 'info');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
-    if (matchedUser) {
-      setCurrentUserId(matchedUser.id);
-      setIsAuthenticated(true);
-      showToast(`Welcome back to Aces Network, ${matchedUser.name}! ✨`, 'success');
-    } else {
-      showToast('No account found for this username or email. Please sign up to create your account.', 'info');
+  const handleForgotPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!forgotIdentifier.trim()) {
+      showToast('Please enter your email or username', 'info');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await sendPasswordReset(forgotIdentifier.trim());
+      setIsForgotSent(true);
+    } catch (err: any) {
+      console.error('Password reset error:', err);
+      showToast(err?.message || 'Could not send reset link. Please check the email entered.', 'info');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleProfileSetupSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const finalHandle = normalizeHandle(setupHandle || setupName || 'creator');
+    if (!finalHandle || finalHandle.length < 3) {
+      showToast('Please choose a valid username of at least 3 characters', 'info');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await completeProfileSetup({
+        name: setupName.trim() || 'Aces Creator',
+        handle: finalHandle,
+        avatar: setupAvatar,
+        preference: setupPreference,
+        preferenceEnabled: true
+      });
+    } catch (err: any) {
+      console.error('Profile setup error:', err);
+      showToast(err?.message || 'Failed to complete profile setup.', 'info');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -254,10 +321,184 @@ export const AuthView: React.FC = () => {
 
   const passStrength = getPasswordStrength();
 
+  // SCREEN: Email Verification Pending
+  if (authPendingVerification) {
+    return (
+      <div className="min-h-screen bg-[#09090b] text-white flex flex-col justify-center items-center p-4 relative overflow-hidden font-sans">
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] bg-purple-600/15 blur-[130px] rounded-full pointer-events-none" />
+
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="w-full max-w-md bg-zinc-900/90 border border-zinc-800 rounded-3xl p-6 sm:p-8 backdrop-blur-2xl shadow-2xl relative z-10 text-center space-y-5"
+        >
+          <div className="w-16 h-16 rounded-2xl bg-purple-500/10 border border-purple-500/30 text-purple-400 flex items-center justify-center mx-auto shadow-lg shadow-purple-950/40">
+            <Mail className="w-8 h-8 animate-bounce" />
+          </div>
+
+          <div>
+            <h2 className="text-2xl font-black text-white tracking-tight">Verify Your Email</h2>
+            <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
+              We sent a verification link to <span className="text-purple-300 font-bold font-mono">{authPendingEmail}</span>.
+              Please click the link in your email to activate your Aces Network account.
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-zinc-950/80 border border-purple-500/20 text-left space-y-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-zinc-200">
+              <ShieldCheck className="w-4 h-4 text-purple-400" />
+              <span>Real Email Verification Required</span>
+            </div>
+            <p className="text-[11px] text-zinc-400 leading-relaxed">
+              To protect the network from automated bots, accounts cannot be accessed until email ownership is confirmed through the Firebase link.
+            </p>
+          </div>
+
+          <div className="space-y-2.5 pt-2">
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={async () => {
+                setIsSubmitting(true);
+                await checkEmailVerification();
+                setIsSubmitting(false);
+              }}
+              className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-sm tracking-wide transition-all shadow-xl shadow-purple-950/30 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              {isSubmitting ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <>
+                  <CheckCircle2 className="w-5 h-5" />
+                  <span>I've Verified My Email</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              disabled={resendTimer > 0}
+              onClick={() => {
+                resendVerificationEmail();
+                setResendTimer(45);
+              }}
+              className="w-full py-3 px-4 rounded-xl bg-zinc-800/80 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-700 text-xs font-bold transition-all disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>{resendTimer > 0 ? `Resend email in ${resendTimer}s` : 'Resend Verification Link'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => cancelPendingAuth()}
+              className="text-xs text-zinc-500 hover:text-zinc-300 transition-colors pt-2 block mx-auto underline cursor-pointer"
+            >
+              Sign out / Use a different email
+            </button>
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
+
+  // SCREEN: Profile Setup Required (New OAuth / Missing profile)
+  if (isProfileSetupRequired) {
+    return (
+      <div className="min-h-screen bg-[#09090b] text-white flex flex-col justify-center items-center p-4 relative overflow-hidden font-sans">
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] bg-purple-600/15 blur-[130px] rounded-full pointer-events-none" />
+
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="w-full max-w-md bg-zinc-900/90 border border-zinc-800 rounded-3xl p-6 sm:p-8 backdrop-blur-2xl shadow-2xl relative z-10 space-y-5"
+        >
+          <div className="text-center">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white flex items-center justify-center mx-auto mb-3 shadow-lg shadow-purple-950/40">
+              <Sparkles className="w-7 h-7" />
+            </div>
+            <h2 className="text-2xl font-black text-white tracking-tight">Complete Your Profile</h2>
+            <p className="text-xs text-zinc-400 mt-1">Claim your unique handle to enter Aces Network.</p>
+          </div>
+
+          <form onSubmit={handleProfileSetupSubmit} className="space-y-4">
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1">DISPLAY NAME</label>
+              <input
+                type="text"
+                required
+                placeholder="Your Name"
+                value={setupName}
+                onChange={e => setSetupName(e.target.value)}
+                className="w-full px-4 py-3 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm font-medium focus:outline-none focus:border-purple-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1">UNIQUE HANDLE</label>
+              <div className="relative">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-purple-400">@</span>
+                <input
+                  type="text"
+                  required
+                  placeholder="username"
+                  value={setupHandle}
+                  onChange={e => setSetupHandle(normalizeHandle(e.target.value))}
+                  className="w-full pl-9 pr-10 py-3 rounded-2xl bg-zinc-950 border border-zinc-800 text-white font-mono text-sm focus:outline-none focus:border-purple-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-zinc-400 mb-1.5">STARTING COMMUNITY HUB</label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSetupPreference('Gaming')}
+                  className={`p-2.5 rounded-xl text-center border transition-all cursor-pointer ${
+                    setupPreference === 'Gaming' ? 'border-purple-500 bg-purple-950/40 text-purple-300 font-bold' : 'border-zinc-800 bg-zinc-950 text-zinc-400'
+                  }`}
+                >
+                  <Gamepad2 className="w-5 h-5 mx-auto mb-1 text-purple-400" />
+                  <p className="text-xs">Gaming</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSetupPreference('Developers')}
+                  className={`p-2.5 rounded-xl text-center border transition-all cursor-pointer ${
+                    setupPreference === 'Developers' ? 'border-purple-500 bg-purple-950/40 text-purple-300 font-bold' : 'border-zinc-800 bg-zinc-950 text-zinc-400'
+                  }`}
+                >
+                  <Code className="w-5 h-5 mx-auto mb-1 text-purple-400" />
+                  <p className="text-xs">Developers</p>
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-sm tracking-wide transition-all shadow-xl shadow-purple-950/30 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <span>Launch ACES Network</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => cancelPendingAuth()}
+              className="text-xs text-zinc-500 hover:text-zinc-300 transition-colors pt-1 block mx-auto underline cursor-pointer"
+            >
+              Cancel & Sign Out
+            </button>
+          </form>
+        </motion.div>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-[#09090b] text-white flex flex-col justify-center items-center p-4 relative overflow-hidden font-sans selection:bg-yellow-500 selection:text-white">
+    <div className="min-h-screen bg-[#09090b] text-white flex flex-col justify-center items-center p-4 relative overflow-hidden font-sans">
       {/* Dynamic Glow Accents */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[350px] bg-yellow-600/10 blur-[130px] rounded-full pointer-events-none" />
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[350px] bg-purple-600/10 blur-[130px] rounded-full pointer-events-none" />
       <div className="absolute bottom-10 right-10 w-[450px] h-[300px] bg-indigo-900/15 blur-[120px] rounded-full pointer-events-none" />
 
       {/* Main Container */}
@@ -269,30 +510,30 @@ export const AuthView: React.FC = () => {
       >
         {/* Top Header - Aces Network Logo Badge */}
         <div className="flex flex-col items-center text-center mb-6">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-yellow-600 to-indigo-600 text-white shadow-lg shadow-yellow-950/40 flex items-center justify-center mb-3 hover:scale-105 transition-transform cursor-pointer" onClick={() => setViewMode('welcome')}>
-            <Sparkles className="w-8 h-8 animate-pulse" />
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white shadow-lg shadow-purple-950/40 flex items-center justify-center mb-3 hover:scale-105 transition-transform cursor-pointer" onClick={() => setViewMode('welcome')}>
+            <span className="text-2xl font-black">♠️</span>
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight flex items-center justify-center gap-1.5">
-            <span>Aces Network</span>
-            <span className="text-yellow-400 text-sm font-bold bg-yellow-500/10 border border-yellow-500/30 px-2.5 py-0.5 rounded-full font-mono">
-              Pro
+            <span>ACES Network</span>
+            <span className="text-purple-400 text-xs font-bold bg-purple-500/10 border border-purple-500/30 px-2 py-0.5 rounded-full font-mono">
+              Live
             </span>
           </h1>
 
           <p className="text-xs text-zinc-400 mt-1 font-medium">
             {viewMode === 'welcome' && 'Connect, collaborate, and build with creators worldwide'}
-            {viewMode === 'login' && 'Log in to access your servers & messages'}
-            {viewMode === 'signup' && `Step ${signUpStep} of 6 — Create your account`}
-            {viewMode === 'forgot-password' && 'Reset your password'}
+            {viewMode === 'login' && 'Log in with your secure account credentials'}
+            {viewMode === 'signup' && `Step ${signUpStep} of 5 — Create your account`}
+            {viewMode === 'forgot-password' && 'Password recovery via verified email'}
           </p>
 
           {/* Progress Bar for Sign Up */}
           {viewMode === 'signup' && (
             <div className="w-full h-1.5 bg-zinc-800 rounded-full mt-4 overflow-hidden flex">
               <div 
-                className="h-full bg-yellow-500 transition-all duration-300 ease-out"
-                style={{ width: `${(signUpStep / 6) * 100}%` }}
+                className="h-full bg-purple-500 transition-all duration-300 ease-out"
+                style={{ width: `${(signUpStep / 5) * 100}%` }}
               />
             </div>
           )}
@@ -305,62 +546,15 @@ export const AuthView: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             className="space-y-4 pt-2"
           >
-            {/* Quick Continue Card if existing account found */}
-            {users.length > 0 && (
-              <div className="p-3.5 rounded-2xl bg-zinc-950/80 border border-yellow-500/30 shadow-lg space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-extrabold text-yellow-400 uppercase tracking-wider flex items-center gap-1">
-                    <Sparkles className="w-3 h-3 text-yellow-400" />
-                    <span>Registered Account Detected</span>
-                  </span>
-                  <span className="text-[10px] text-zinc-500 font-medium">1-Click Continue</span>
-                </div>
-                
-                {users.map(u => (
-                  <button
-                    key={u.id}
-                    type="button"
-                    onClick={() => {
-                      setCurrentUserId(u.id);
-                      setIsAuthenticated(true);
-                      showToast(`Welcome back, ${u.name}! ✨`, 'success');
-                    }}
-                    className="w-full flex items-center justify-between p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/60 hover:border-yellow-500/50 transition-all cursor-pointer group text-left"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <img
-                        src={u.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'}
-                        alt={u.name}
-                        referrerPolicy="no-referrer"
-                        className="w-10 h-10 rounded-full object-cover border border-zinc-700 group-hover:border-yellow-400 transition-colors shrink-0"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold text-zinc-100 group-hover:text-yellow-300 transition-colors truncate">
-                            {u.name}
-                          </span>
-                          {u.isVerified && <ShieldCheck className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
-                        </div>
-                        <p className="text-[11px] text-zinc-400 truncate">@{u.handle}</p>
-                      </div>
-                    </div>
-                    <span className="px-3 py-1.5 rounded-xl bg-yellow-500/20 text-yellow-300 text-xs font-bold shrink-0 border border-yellow-500/30 group-hover:bg-yellow-500 group-hover:text-zinc-950 transition-all">
-                      Log In →
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-
             <button
               type="button"
               onClick={() => {
                 setViewMode('signup');
                 setSignUpStep(1);
               }}
-              className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-yellow-600 to-indigo-600 hover:from-yellow-500 hover:to-indigo-500 text-white font-extrabold text-base tracking-wide transition-all shadow-xl shadow-yellow-950/30 hover:scale-[1.02] active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
+              className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-base tracking-wide transition-all shadow-xl shadow-purple-950/30 hover:scale-[1.02] active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
             >
-              <span>SIGN UP</span>
+              <span>CREATE ACCOUNT</span>
               <ArrowRight className="w-5 h-5 stroke-[2.5]" />
             </button>
 
@@ -382,7 +576,7 @@ export const AuthView: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => login()}
+                onClick={() => loginWithGoogle()}
                 className="w-full mt-2 py-3.5 px-6 rounded-2xl bg-white hover:bg-zinc-100 text-zinc-900 font-bold text-sm transition-all flex items-center justify-center gap-3 shadow-md cursor-pointer hover:scale-[1.01]"
               >
                 <svg className="w-5 h-5" viewBox="0 0 24 24">
@@ -419,17 +613,17 @@ export const AuthView: React.FC = () => {
             <form onSubmit={handleLoginSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
-                  USERNAME OR EMAIL
+                  EMAIL OR USERNAME
                 </label>
                 <div className="relative">
                   <User className="w-5 h-5 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     required
-                    placeholder="Enter username or email"
+                    placeholder="name@example.com or @username"
                     value={loginIdentifier}
                     onChange={e => setLoginIdentifier(e.target.value)}
-                    className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm font-medium focus:outline-none focus:border-yellow-500 transition-colors"
+                    className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm font-medium focus:outline-none focus:border-purple-500 transition-colors"
                   />
                 </div>
               </div>
@@ -443,11 +637,11 @@ export const AuthView: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setViewMode('forgot-password');
-                      setForgotStep(1);
+                      setIsForgotSent(false);
                     }}
-                    className="text-xs font-bold text-yellow-400 hover:underline cursor-pointer"
+                    className="text-xs font-bold text-purple-400 hover:underline cursor-pointer"
                   >
-                    Forgot?
+                    Forgot Password?
                   </button>
                 </div>
                 <div className="relative">
@@ -458,7 +652,7 @@ export const AuthView: React.FC = () => {
                     placeholder="Enter password"
                     value={loginPassword}
                     onChange={e => setLoginPassword(e.target.value)}
-                    className="w-full pl-11 pr-11 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm font-medium focus:outline-none focus:border-yellow-500 transition-colors"
+                    className="w-full pl-11 pr-11 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm font-medium focus:outline-none focus:border-purple-500 transition-colors"
                   />
                   <button
                     type="button"
@@ -472,9 +666,10 @@ export const AuthView: React.FC = () => {
 
               <button
                 type="submit"
-                className="w-full mt-4 py-4 px-6 rounded-2xl bg-gradient-to-r from-yellow-600 to-indigo-600 hover:from-yellow-500 hover:to-indigo-500 text-white font-extrabold text-base tracking-wide transition-all shadow-lg shadow-yellow-950/30 hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+                disabled={isSubmitting}
+                className="w-full mt-4 py-4 px-6 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-base tracking-wide transition-all shadow-lg shadow-purple-950/30 hover:scale-[1.01] active:scale-[0.99] cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
               >
-                LOG IN
+                {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <span>LOG IN</span>}
               </button>
             </form>
           </motion.div>
@@ -497,8 +692,8 @@ export const AuthView: React.FC = () => {
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
-              <span className="text-xs font-bold text-yellow-400 uppercase tracking-wider font-mono">
-                STEP {signUpStep} OF 6
+              <span className="text-xs font-bold text-purple-400 uppercase tracking-wider font-mono">
+                STEP {signUpStep} OF 5
               </span>
               <div className="w-9" />
             </div>
@@ -519,7 +714,7 @@ export const AuthView: React.FC = () => {
                       placeholder="First Name"
                       value={firstName}
                       onChange={e => setFirstName(e.target.value)}
-                      className="w-full px-4 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm font-medium focus:outline-none focus:border-yellow-500"
+                      className="w-full px-4 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm font-medium focus:outline-none focus:border-purple-500"
                     />
                   </div>
 
@@ -530,21 +725,17 @@ export const AuthView: React.FC = () => {
                       placeholder="Last Name"
                       value={lastName}
                       onChange={e => setLastName(e.target.value)}
-                      className="w-full px-4 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm font-medium focus:outline-none focus:border-yellow-500"
+                      className="w-full px-4 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm font-medium focus:outline-none focus:border-purple-500"
                     />
                   </div>
                 </div>
 
-                <p className="text-[11px] text-zinc-500 text-center leading-relaxed">
-                  By tapping Sign Up & Accept, you agree to our Terms of Service and Privacy Policy.
-                </p>
-
                 <button
                   type="button"
                   onClick={handleSignUpNext}
-                  className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-yellow-600 to-indigo-600 hover:from-yellow-500 hover:to-indigo-500 text-white font-extrabold text-base tracking-wide transition-all shadow-lg shadow-yellow-950/30 cursor-pointer"
+                  className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-base tracking-wide transition-all shadow-lg shadow-purple-950/30 cursor-pointer"
                 >
-                  Sign Up & Accept
+                  Continue
                 </button>
               </div>
             )}
@@ -553,7 +744,7 @@ export const AuthView: React.FC = () => {
               <div className="space-y-4">
                 <div className="text-center mb-2">
                   <h2 className="text-xl font-extrabold text-white">When's your birthday?</h2>
-                  <p className="text-xs text-zinc-400 mt-1">Aces Network uses this to verify your age & star sign.</p>
+                  <p className="text-xs text-zinc-400 mt-1">Aces Network requires members to be at least 13 years old.</p>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2">
@@ -562,12 +753,11 @@ export const AuthView: React.FC = () => {
                     <select
                       value={birthMonth}
                       onChange={e => setBirthMonth(e.target.value)}
-                      className="w-full px-3 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm font-medium focus:outline-none focus:border-yellow-500"
+                      className="w-full px-3 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm font-medium focus:outline-none focus:border-purple-500"
                     >
-                      {Array.from({ length: 12 }, (_, i) => {
+                      {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((name, i) => {
                         const m = (i + 1).toString().padStart(2, '0');
-                        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-                        return <option key={m} value={m}>{monthNames[i]}</option>;
+                        return <option key={m} value={m}>{name}</option>;
                       })}
                     </select>
                   </div>
@@ -577,7 +767,7 @@ export const AuthView: React.FC = () => {
                     <select
                       value={birthDay}
                       onChange={e => setBirthDay(e.target.value)}
-                      className="w-full px-3 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm font-medium focus:outline-none focus:border-yellow-500"
+                      className="w-full px-3 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm font-medium focus:outline-none focus:border-purple-500"
                     >
                       {Array.from({ length: 31 }, (_, i) => {
                         const d = (i + 1).toString().padStart(2, '0');
@@ -591,7 +781,7 @@ export const AuthView: React.FC = () => {
                     <select
                       value={birthYear}
                       onChange={e => setBirthYear(e.target.value)}
-                      className="w-full px-3 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm font-medium focus:outline-none focus:border-yellow-500"
+                      className="w-full px-3 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm font-medium focus:outline-none focus:border-purple-500"
                     >
                       {Array.from({ length: 60 }, (_, i) => {
                         const y = (2012 - i).toString();
@@ -604,12 +794,12 @@ export const AuthView: React.FC = () => {
                 {calculatedAge !== null && (
                   <div className={`p-3 rounded-2xl text-center text-xs font-bold flex items-center justify-center gap-2 ${
                     calculatedAge >= 13 
-                      ? 'bg-yellow-950/40 border border-yellow-500/30 text-yellow-300' 
+                      ? 'bg-purple-950/40 border border-purple-500/30 text-purple-300' 
                       : 'bg-red-950/40 border border-red-500/30 text-red-300'
                   }`}>
-                    <Calendar className="w-4 h-4 text-yellow-400" />
+                    <Calendar className="w-4 h-4 text-purple-400" />
                     <span>
-                      {calculatedAge >= 13 ? `You are ${calculatedAge} years old 🎉` : 'Must be at least 13 years old'}
+                      {calculatedAge >= 13 ? `Age verified: ${calculatedAge} years old` : 'Must be at least 13 years old'}
                     </span>
                   </div>
                 )}
@@ -617,7 +807,7 @@ export const AuthView: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleSignUpNext}
-                  className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-yellow-600 to-indigo-600 hover:from-yellow-500 hover:to-indigo-500 text-white font-extrabold text-base tracking-wide transition-all shadow-lg shadow-yellow-950/30 cursor-pointer"
+                  className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-base tracking-wide transition-all shadow-lg shadow-purple-950/30 cursor-pointer"
                 >
                   Continue
                 </button>
@@ -627,42 +817,45 @@ export const AuthView: React.FC = () => {
             {signUpStep === 3 && (
               <div className="space-y-4">
                 <div className="text-center mb-2">
-                  <h2 className="text-xl font-extrabold text-white">Pick a username!</h2>
-                  <p className="text-xs text-zinc-400 mt-1">This is your unique handle on Aces Network.</p>
+                  <h2 className="text-xl font-extrabold text-white">Pick a unique username</h2>
+                  <p className="text-xs text-zinc-400 mt-1">This will be your immutable handle on Aces Network.</p>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1">USERNAME</label>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1">USERNAME HANDLE</label>
                   <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-yellow-400">@</span>
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-purple-400">@</span>
                     <input
                       type="text"
                       required
                       placeholder="username"
                       value={username}
-                      onChange={e => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
-                      className="w-full pl-9 pr-10 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white font-mono text-sm focus:outline-none focus:border-yellow-500"
+                      onChange={e => setUsername(normalizeHandle(e.target.value))}
+                      className="w-full pl-9 pr-10 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white font-mono text-sm focus:outline-none focus:border-purple-500"
                     />
-                    {isUsernameAvailable === true && (
+                    {isCheckingUsername && (
+                      <Loader2 className="w-4 h-4 animate-spin text-purple-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
+                    )}
+                    {!isCheckingUsername && isUsernameAvailable === true && (
                       <CheckCircle2 className="w-5 h-5 text-emerald-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
                     )}
-                    {isUsernameAvailable === false && (
+                    {!isCheckingUsername && isUsernameAvailable === false && (
                       <AlertCircle className="w-5 h-5 text-red-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
                     )}
                   </div>
 
-                  {isUsernameAvailable === true && (
-                    <p className="text-xs text-emerald-400 font-bold mt-1.5">Username available!</p>
+                  {!isCheckingUsername && isUsernameAvailable === true && (
+                    <p className="text-xs text-emerald-400 font-bold mt-1.5">✓ Username is available!</p>
                   )}
-                  {isUsernameAvailable === false && (
-                    <p className="text-xs text-red-400 font-bold mt-1.5">Username taken. Try adding numbers or underscore!</p>
+                  {!isCheckingUsername && isUsernameAvailable === false && (
+                    <p className="text-xs text-red-400 font-bold mt-1.5">✗ Username taken. Try adding numbers or underscore.</p>
                   )}
                 </div>
 
                 <button
                   type="button"
                   onClick={handleSignUpNext}
-                  className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-yellow-600 to-indigo-600 hover:from-yellow-500 hover:to-indigo-500 text-white font-extrabold text-base tracking-wide transition-all shadow-lg shadow-yellow-950/30 cursor-pointer"
+                  className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-base tracking-wide transition-all shadow-lg shadow-purple-950/30 cursor-pointer"
                 >
                   Continue
                 </button>
@@ -672,12 +865,24 @@ export const AuthView: React.FC = () => {
             {signUpStep === 4 && (
               <div className="space-y-4">
                 <div className="text-center mb-2">
-                  <h2 className="text-xl font-extrabold text-white">Set a password</h2>
-                  <p className="text-xs text-zinc-400 mt-1">Password should be at least 8 characters long.</p>
+                  <h2 className="text-xl font-extrabold text-white">Email & Password</h2>
+                  <p className="text-xs text-zinc-400 mt-1">A real email verification will be sent to activate your account.</p>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1">PASSWORD</label>
+                  <label className="block text-[11px] font-bold uppercase text-zinc-400 mb-1">EMAIL ADDRESS</label>
+                  <input
+                    type="email"
+                    required
+                    placeholder="alex@example.com"
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    className="w-full px-4 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm focus:outline-none focus:border-purple-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1">PASSWORD (MIN 8 CHARS)</label>
                   <div className="relative">
                     <input
                       type={showPassword ? 'text' : 'password'}
@@ -685,7 +890,7 @@ export const AuthView: React.FC = () => {
                       placeholder="Password"
                       value={password}
                       onChange={e => setPassword(e.target.value)}
-                      className="w-full pl-4 pr-11 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm font-medium focus:outline-none focus:border-yellow-500"
+                      className="w-full pl-4 pr-11 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm font-medium focus:outline-none focus:border-purple-500"
                     />
                     <button
                       type="button"
@@ -712,7 +917,7 @@ export const AuthView: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleSignUpNext}
-                  className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-yellow-600 to-indigo-600 hover:from-yellow-500 hover:to-indigo-500 text-white font-extrabold text-base tracking-wide transition-all shadow-lg shadow-yellow-950/30 cursor-pointer"
+                  className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-base tracking-wide transition-all shadow-lg shadow-purple-950/30 cursor-pointer"
                 >
                   Continue
                 </button>
@@ -720,166 +925,6 @@ export const AuthView: React.FC = () => {
             )}
 
             {signUpStep === 5 && (
-              <div className="space-y-4">
-                <div className="text-center mb-2">
-                  <h2 className="text-xl font-extrabold text-white">Verify your account</h2>
-                  <p className="text-xs text-zinc-400 mt-1">Select your preferred verification method below.</p>
-                </div>
-
-                <div className="flex bg-zinc-950 p-1 rounded-2xl border border-zinc-800">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVerifyType('email');
-                      setIsCodeSent(false);
-                      setVerificationCode('');
-                    }}
-                    className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
-                      verifyType === 'email' ? 'bg-zinc-800 text-yellow-400' : 'text-zinc-400'
-                    }`}
-                  >
-                    Email
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVerifyType('phone');
-                      setIsCodeSent(false);
-                      setVerificationCode('');
-                    }}
-                    className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
-                      verifyType === 'phone' ? 'bg-zinc-800 text-yellow-400' : 'text-zinc-400'
-                    }`}
-                  >
-                    Mobile Phone
-                  </button>
-                </div>
-
-                {verifyType === 'email' ? (
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase text-zinc-400 mb-1">EMAIL ADDRESS</label>
-                    <input
-                      type="email"
-                      placeholder="alex@example.com"
-                      value={email}
-                      onChange={e => {
-                        setEmail(e.target.value);
-                        setIsCodeSent(false);
-                      }}
-                      className="w-full px-4 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm focus:outline-none focus:border-yellow-500"
-                    />
-                  </div>
-                ) : (
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase text-zinc-400 mb-1">PHONE NUMBER</label>
-                    <input
-                      type="tel"
-                      placeholder="+1 (555) 019-2834"
-                      value={phone}
-                      onChange={e => {
-                        setPhone(e.target.value);
-                        setIsCodeSent(false);
-                      }}
-                      className="w-full px-4 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm focus:outline-none focus:border-yellow-500"
-                    />
-                  </div>
-                )}
-
-                {/* Dispatched Code Notification Banner */}
-                {isCodeSent && (
-                  <motion.div initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="p-3.5 rounded-2xl bg-zinc-950 border border-yellow-500/40 shadow-xl space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-lg bg-yellow-500/20 text-yellow-400 flex items-center justify-center">
-                          <ShieldCheck className="w-3.5 h-3.5" />
-                        </div>
-                        <span className="text-xs font-bold text-white">Security Code Dispatched</span>
-                      </div>
-                      <span className="text-[10px] text-emerald-400 font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
-                        ✓ Dispatched
-                      </span>
-                    </div>
-
-                    <div className="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between">
-                      <div>
-                        <p className="text-[10px] text-zinc-400">Target: {verifyType === 'email' ? email : phone}</p>
-                        <p className="text-xs font-bold text-zinc-200 mt-0.5">Your 4-Digit Code:</p>
-                      </div>
-                      <span className="text-xl font-mono font-black text-yellow-400 tracking-widest px-3 py-1 rounded-lg bg-zinc-950 border border-yellow-500/30">
-                        {generatedCode}
-                      </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setVerificationCode(generatedCode);
-                        showToast(`Code ${generatedCode} auto-filled!`, 'success');
-                      }}
-                      className="w-full py-2 rounded-xl bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-300 border border-yellow-500/40 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Check className="w-3.5 h-3.5 stroke-[3]" />
-                      <span>Tap to Auto-Fill Code ({generatedCode})</span>
-                    </button>
-                  </motion.div>
-                )}
-
-                {isCodeSent && (
-                  <motion.div initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} className="space-y-2 pt-1">
-                    <label className="block text-[11px] font-bold uppercase text-yellow-400 text-center tracking-wider">
-                      VERIFICATION CODE
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={4}
-                      placeholder={generatedCode || '8842'}
-                      value={verificationCode}
-                      onChange={e => setVerificationCode(e.target.value)}
-                      className="w-full py-3 text-center text-xl font-mono font-bold tracking-[0.5em] rounded-2xl bg-zinc-950 border border-yellow-500/40 text-white focus:outline-none focus:border-yellow-500 shadow-inner"
-                    />
-                    <div className="flex justify-between items-center text-xs pt-1">
-                      <span className="text-zinc-400">Need a fresh code?</span>
-                      <button
-                        type="button"
-                        disabled={resendTimer > 0}
-                        onClick={() => {
-                          const rand = Math.floor(1000 + Math.random() * 9000).toString();
-                          setGeneratedCode(rand);
-                          setVerificationCode(rand);
-                          setResendTimer(30);
-                          showToast(`Fresh code ${rand} dispatched!`, 'success');
-                        }}
-                        className="text-yellow-400 font-bold hover:underline disabled:opacity-50 cursor-pointer"
-                      >
-                        {resendTimer > 0 ? `Resend in ${resendTimer}s` : 'Resend Code'}
-                      </button>
-                    </div>
-                  </motion.div>
-                )}
-
-                <div className="space-y-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={handleSignUpNext}
-                    className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-yellow-600 to-indigo-600 hover:from-yellow-500 hover:to-indigo-500 text-white font-extrabold text-base tracking-wide transition-all shadow-lg shadow-yellow-950/30 cursor-pointer flex items-center justify-center gap-2"
-                  >
-                    <span>{isCodeSent ? 'Verify & Continue' : 'Send Verification Code'}</span>
-                    <ArrowRight className="w-4 h-4 stroke-[2.5]" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleInstantVerify}
-                    className="w-full py-3 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Zap className="w-3.5 h-3.5 text-yellow-400" />
-                    <span>Instant 1-Tap Verify (Skip Code Entry)</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {signUpStep === 6 && (
               <form onSubmit={handleFinalSignUpSubmit} className="space-y-4">
                 <div className="text-center mb-2">
                   <h2 className="text-xl font-extrabold text-white">Choose Avatar & Node</h2>
@@ -899,14 +944,13 @@ export const AuthView: React.FC = () => {
                     onChange={handleAuthAvatarGalleryUpload}
                   />
                   <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                    {/* Choose from gallery button */}
                     <button
                       type="button"
                       onClick={() => authAvatarFileInputRef.current?.click()}
                       className={`relative rounded-full p-1 transition-all shrink-0 cursor-pointer flex items-center justify-center border-2 border-dashed ${
                         customAvatar 
-                          ? 'border-yellow-500 bg-yellow-950/30 ring-2 ring-yellow-500/40' 
-                          : 'border-zinc-700 hover:border-yellow-500/70 bg-zinc-900'
+                          ? 'border-purple-500 bg-purple-950/30 ring-2 ring-purple-500/40' 
+                          : 'border-zinc-700 hover:border-purple-500/70 bg-zinc-900'
                       }`}
                       style={{ width: '48px', height: '48px' }}
                       title="Upload from Gallery"
@@ -919,10 +963,10 @@ export const AuthView: React.FC = () => {
                           className="w-9 h-9 rounded-full object-cover"
                         />
                       ) : (
-                        <ImagePlus className="w-5 h-5 text-yellow-400" />
+                        <ImagePlus className="w-5 h-5 text-purple-400" />
                       )}
                       {customAvatar && (
-                        <span className="absolute -bottom-1 -right-1 bg-yellow-600 rounded-full p-0.5 text-white">
+                        <span className="absolute -bottom-1 -right-1 bg-purple-600 rounded-full p-0.5 text-white">
                           <Check className="w-3 h-3 stroke-[3]" />
                         </span>
                       )}
@@ -938,7 +982,7 @@ export const AuthView: React.FC = () => {
                         }}
                         className={`relative rounded-full p-0.5 transition-all shrink-0 cursor-pointer ${
                           selectedAvatar === url && !customAvatar 
-                            ? 'ring-2 ring-yellow-500 scale-105' 
+                            ? 'ring-2 ring-purple-500 scale-105' 
                             : 'opacity-70 hover:opacity-100'
                         }`}
                       >
@@ -949,7 +993,7 @@ export const AuthView: React.FC = () => {
                           className="w-11 h-11 rounded-full object-cover"
                         />
                         {selectedAvatar === url && !customAvatar && (
-                          <span className="absolute -bottom-1 -right-1 bg-yellow-600 rounded-full p-0.5 text-white">
+                          <span className="absolute -bottom-1 -right-1 bg-purple-600 rounded-full p-0.5 text-white">
                             <Check className="w-3 h-3 stroke-[3]" />
                           </span>
                         )}
@@ -959,14 +1003,14 @@ export const AuthView: React.FC = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="block text-[11px] font-bold uppercase text-zinc-400">CORE COMMUNITY HUB PREFERENCE</label>
+                  <label className="block text-[11px] font-bold uppercase text-zinc-400">COMMUNITY HUB PREFERENCE</label>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     <button
                       type="button"
                       onClick={() => setSelectedPreference('Gaming')}
                       className={`p-2.5 rounded-xl text-center border transition-all cursor-pointer ${
                         selectedPreference === 'Gaming'
-                          ? 'border-red-500 bg-red-950/40 text-red-300 shadow-[0_0_15px_rgba(239,68,68,0.3)] font-bold'
+                          ? 'border-red-500 bg-red-950/40 text-red-300 font-bold'
                           : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
@@ -979,11 +1023,11 @@ export const AuthView: React.FC = () => {
                       onClick={() => setSelectedPreference('Developers')}
                       className={`p-2.5 rounded-xl text-center border transition-all cursor-pointer ${
                         selectedPreference === 'Developers'
-                          ? 'border-yellow-500 bg-yellow-950/40 text-yellow-300 shadow-[0_0_15px_rgba(168,85,247,0.3)] font-bold'
+                          ? 'border-purple-500 bg-purple-950/40 text-purple-300 font-bold'
                           : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
-                      <Code className="w-5 h-5 mx-auto mb-1 text-yellow-400" />
+                      <Code className="w-5 h-5 mx-auto mb-1 text-purple-400" />
                       <p className="text-xs font-bold">Developers</p>
                     </button>
 
@@ -992,7 +1036,7 @@ export const AuthView: React.FC = () => {
                       onClick={() => setSelectedPreference('Crypto')}
                       className={`p-2.5 rounded-xl text-center border transition-all cursor-pointer ${
                         selectedPreference === 'Crypto'
-                          ? 'border-amber-500 bg-amber-950/40 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.3)] font-bold'
+                          ? 'border-amber-500 bg-amber-950/40 text-amber-300 font-bold'
                           : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
@@ -1005,7 +1049,7 @@ export const AuthView: React.FC = () => {
                       onClick={() => setSelectedPreference('Novels & Study')}
                       className={`p-2.5 rounded-xl text-center border transition-all cursor-pointer ${
                         selectedPreference === 'Novels & Study'
-                          ? 'border-emerald-500 bg-emerald-950/40 text-emerald-300 shadow-[0_0_15px_rgba(16,185,129,0.3)] font-bold'
+                          ? 'border-emerald-500 bg-emerald-950/40 text-emerald-300 font-bold'
                           : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
@@ -1018,7 +1062,7 @@ export const AuthView: React.FC = () => {
                       onClick={() => setSelectedPreference('Latest News')}
                       className={`p-2.5 rounded-xl text-center border transition-all cursor-pointer ${
                         selectedPreference === 'Latest News'
-                          ? 'border-cyan-500 bg-cyan-950/40 text-cyan-300 shadow-[0_0_15px_rgba(6,182,212,0.3)] font-bold'
+                          ? 'border-cyan-500 bg-cyan-950/40 text-cyan-300 font-bold'
                           : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
@@ -1030,10 +1074,10 @@ export const AuthView: React.FC = () => {
 
                 <button
                   type="submit"
-                  className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-yellow-600 to-indigo-600 hover:from-yellow-500 hover:to-indigo-500 text-white font-extrabold text-base tracking-wide transition-all shadow-xl shadow-yellow-950/30 hover:scale-[1.01] active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2 mt-2"
+                  disabled={isSubmitting}
+                  className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-base tracking-wide transition-all shadow-xl shadow-purple-950/30 hover:scale-[1.01] active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2 mt-2 disabled:opacity-50"
                 >
-                  <span>ACCEPT & LAUNCH ACES NETWORK</span>
-                  <ArrowRight className="w-5 h-5 stroke-[2.5]" />
+                  {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <span>SIGN UP & SEND VERIFICATION</span>}
                 </button>
               </form>
             )}
@@ -1051,122 +1095,53 @@ export const AuthView: React.FC = () => {
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
-              <span className="text-xs font-bold text-zinc-400 uppercase tracking-widest">Recovery</span>
+              <span className="text-xs font-bold text-zinc-400 uppercase tracking-widest">Password Recovery</span>
               <div className="w-9" />
             </div>
 
-            {forgotStep === 1 ? (
-              <div className="space-y-4">
+            {!isForgotSent ? (
+              <form onSubmit={handleForgotPasswordSubmit} className="space-y-4">
                 <div className="text-center">
-                  <KeyRound className="w-10 h-10 text-yellow-400 mx-auto mb-2" />
-                  <h2 className="text-xl font-extrabold text-white">Find your account</h2>
-                  <p className="text-xs text-zinc-400 mt-1">Enter your email or phone number to receive a password reset code.</p>
+                  <KeyRound className="w-10 h-10 text-purple-400 mx-auto mb-2" />
+                  <h2 className="text-xl font-extrabold text-white">Reset your password</h2>
+                  <p className="text-xs text-zinc-400 mt-1">Enter your registered email address or username to receive an official Firebase reset link.</p>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-zinc-400 mb-1">EMAIL OR PHONE</label>
+                  <label className="block text-[11px] font-bold uppercase text-zinc-400 mb-1">EMAIL OR USERNAME</label>
                   <input
                     type="text"
                     required
-                    placeholder="alex@example.com"
-                    value={forgotEmail}
-                    onChange={e => setForgotEmail(e.target.value)}
-                    className="w-full px-4 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm focus:outline-none focus:border-yellow-500"
+                    placeholder="alex@example.com or @username"
+                    value={forgotIdentifier}
+                    onChange={e => setForgotIdentifier(e.target.value)}
+                    className="w-full px-4 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm focus:outline-none focus:border-purple-500"
                   />
                 </div>
 
                 <button
-                  type="button"
-                  onClick={() => {
-                    if (!forgotEmail.trim()) {
-                      showToast('Please enter your email or phone', 'info');
-                      return;
-                    }
-                    const rand = Math.floor(1000 + Math.random() * 9000).toString();
-                    setGeneratedForgotCode(rand);
-                    setForgotCode(rand);
-                    setForgotStep(2);
-                    showToast(`Reset code ${rand} dispatched to ${forgotEmail}! Auto-filled.`, 'success');
-                  }}
-                  className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-yellow-600 to-indigo-600 hover:from-yellow-500 hover:to-indigo-500 text-white font-extrabold text-base tracking-wide transition-all shadow-lg shadow-yellow-950/30 cursor-pointer"
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-base tracking-wide transition-all shadow-lg shadow-purple-950/30 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
                 >
-                  Send Reset Code
+                  {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <span>Send Reset Link</span>}
                 </button>
-              </div>
+              </form>
             ) : (
-              <div className="space-y-4">
-                <div className="text-center">
-                  <h2 className="text-xl font-extrabold text-white">Enter code & new password</h2>
-                  <p className="text-xs text-zinc-400 mt-1">Verification code dispatched below.</p>
+              <div className="space-y-4 text-center">
+                <div className="w-12 h-12 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto">
+                  <Check className="w-6 h-6 stroke-[3]" />
                 </div>
-
-                {generatedForgotCode && (
-                  <div className="p-3.5 rounded-2xl bg-zinc-950 border border-yellow-500/40 shadow-xl space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                        <ShieldCheck className="w-3.5 h-3.5 text-yellow-400" />
-                        <span>Security Reset Code</span>
-                      </span>
-                      <span className="text-[10px] text-emerald-400 font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
-                        ✓ Dispatched
-                      </span>
-                    </div>
-                    <div className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between">
-                      <span className="text-xs text-zinc-400 font-medium">Reset Code:</span>
-                      <span className="text-xl font-mono font-black text-yellow-400 tracking-widest px-3 py-0.5 rounded bg-zinc-950 border border-yellow-500/30">
-                        {generatedForgotCode}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setForgotCode(generatedForgotCode);
-                        showToast('Reset code auto-filled!', 'success');
-                      }}
-                      className="w-full py-1.5 rounded-xl bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-300 border border-yellow-500/40 text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer"
-                    >
-                      <Check className="w-3.5 h-3.5 stroke-[3]" />
-                      <span>Auto-Fill Reset Code</span>
-                    </button>
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-[11px] font-bold uppercase text-zinc-400 mb-1">RESET CODE</label>
-                  <input
-                    type="text"
-                    maxLength={4}
-                    placeholder={generatedForgotCode || '9931'}
-                    value={forgotCode}
-                    onChange={e => setForgotCode(e.target.value)}
-                    className="w-full py-3 text-center text-xl font-mono font-bold tracking-[0.5em] rounded-2xl bg-zinc-950 border border-zinc-800 text-white focus:outline-none focus:border-yellow-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold uppercase text-zinc-400 mb-1">NEW PASSWORD</label>
-                  <input
-                    type="password"
-                    placeholder="New Password"
-                    value={newPassword}
-                    onChange={e => setNewPassword(e.target.value)}
-                    className="w-full px-4 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm focus:outline-none focus:border-yellow-500"
-                  />
-                </div>
-
+                <h3 className="text-lg font-bold text-white">Reset Link Dispatched</h3>
+                <p className="text-xs text-zinc-400">
+                  Please check your inbox for instructions to securely reset your password.
+                </p>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (forgotCode.length < 4 || newPassword.length < 8) {
-                      showToast('Please enter code and a password of at least 8 chars', 'info');
-                      return;
-                    }
-                    showToast('Password updated! Log in with your new password.', 'success');
-                    setViewMode('login');
-                  }}
-                  className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-yellow-600 to-indigo-600 hover:from-yellow-500 hover:to-indigo-500 text-white font-extrabold text-base tracking-wide transition-all shadow-lg shadow-yellow-950/30 cursor-pointer"
+                  onClick={() => setViewMode('login')}
+                  className="w-full py-3 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold transition-all cursor-pointer"
                 >
-                  Save New Password
+                  Return to Log In
                 </button>
               </div>
             )}

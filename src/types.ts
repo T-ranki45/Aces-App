@@ -14,6 +14,8 @@ export interface User {
   id: string;
   name: string;
   handle: string;
+  email?: string;
+  isEmailVerified?: boolean;
   avatar: string;
   banner: string;
   bio: string;
