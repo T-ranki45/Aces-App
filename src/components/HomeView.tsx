@@ -5,16 +5,15 @@ import { PostCard } from './PostCard';
 import { Sparkles, Image, BarChart2, Code, SlidersHorizontal, Plus } from 'lucide-react';
 
 export const HomeView: React.FC = () => {
-  const { 
-    posts, 
-    currentUser, 
-    feedFilter, setFeedFilter, 
+  const {
+    posts,
+    currentUser,
+    feedFilter, setFeedFilter,
     setIsPostComposerOpen,
     users,
     isFollowingUser
   } = useApp();
 
-  // Filter posts based on feedFilter
   const filteredPosts = posts.filter(post => {
     if (feedFilter === 'vip') {
       const author = users.find(u => u.id === post.authorId);
@@ -27,141 +26,119 @@ export const HomeView: React.FC = () => {
     return true;
   });
 
-  return (
-    <div className="w-full max-w-2xl mx-auto space-y-3 sm:space-y-4 pb-24 md:pb-8">
-      
-      {/* Top Story Highlights Tray */}
-      <StoryTray />
+  const filters = [
+    { id: 'all' as const, label: 'For you' },
+    { id: 'following' as const, label: 'Following' },
+    { id: 'media' as const, label: 'Media & code' },
+    { id: 'vip' as const, label: 'VIP creators' }
+  ];
 
-      {/* Instant Post Composer Quick Trigger Bar */}
-      <div 
+  return (
+    <div className="aces-feed mx-auto w-full max-w-xl space-y-5 pb-8 sm:space-y-6">
+      <section className="aces-feed-heading flex items-end justify-between gap-3 px-1 pt-1 sm:px-0 sm:pt-2">
+        <div>
+          <p className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-purple-300/80">
+            <Sparkles className="h-3.5 w-3.5" /> ACES community
+          </p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">Your daily pulse</h1>
+          <p className="mt-1 text-xs text-zinc-400 sm:text-sm">Stories and conversations from your people.</p>
+        </div>
+        <div className="mb-1 hidden items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/70 px-3 py-2 text-[11px] font-medium text-zinc-400 sm:flex">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Live community
+        </div>
+      </section>
+
+      <div className="aces-stories-shell overflow-hidden rounded-3xl border border-white/[0.07] bg-zinc-900/55 p-3 shadow-lg shadow-black/10 sm:p-4">
+        <StoryTray />
+      </div>
+
+      <section
+        aria-label="Create a post"
+        role="button"
+        tabIndex={0}
         onClick={() => setIsPostComposerOpen(true)}
-        className="w-full bg-zinc-900/70 border border-zinc-800/80 hover:border-purple-500/40 rounded-2xl p-3 sm:p-4 shadow-sm transition-all cursor-pointer group"
+        onKeyDown={event => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            setIsPostComposerOpen(true);
+          }
+        }}
+        className="aces-composer group cursor-pointer rounded-3xl border border-purple-300/15 bg-gradient-to-br from-purple-950/35 via-zinc-900 to-zinc-900 p-4 shadow-xl shadow-black/20 transition-colors hover:border-purple-300/30 sm:p-5"
       >
-        <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="flex items-center gap-3">
           <img
             src={currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'}
-            alt={currentUser?.name}
+            alt=""
             referrerPolicy="no-referrer"
-            className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover border border-zinc-700 group-hover:border-purple-400 transition-colors shrink-0"
+            className="h-11 w-11 shrink-0 rounded-full border-2 border-purple-400/40 object-cover shadow-md shadow-purple-950/30"
           />
-          <div className="flex-1 py-2 px-3.5 rounded-full bg-zinc-950 border border-zinc-800/80 text-xs text-zinc-400 group-hover:text-zinc-200 transition-colors truncate">
-            What's on your mind, {currentUser?.name ? currentUser.name.split(' ')[0] : 'Creator'}?
+          <div className="min-w-0 flex-1 rounded-2xl border border-white/[0.06] bg-black/25 px-4 py-3 text-sm text-zinc-400 transition-colors group-hover:text-zinc-200">
+            What’s on your mind{currentUser?.name ? `, ${currentUser.name.split(' ')[0]}` : ''}?
           </div>
           <button
             type="button"
-            className="hidden sm:inline-flex px-3 py-1.5 rounded-full bg-purple-600/20 text-purple-300 font-bold text-xs group-hover:bg-purple-600 group-hover:text-white transition-all shrink-0"
+            aria-label="Create post"
+            onClick={event => { event.stopPropagation(); setIsPostComposerOpen(true); }}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-purple-600 text-white shadow-lg shadow-purple-950/40 transition-transform active:scale-95"
           >
-            Post
+            <Plus className="h-5 w-5" />
           </button>
         </div>
-
-        <div className="flex items-center justify-between pt-2.5 mt-2.5 border-t border-zinc-800/50 text-xs text-zinc-400">
-          <div className="flex items-center gap-3 sm:gap-4 text-[11px] sm:text-xs">
-            <span className="flex items-center gap-1.5 hover:text-purple-300 transition-colors">
-              <Image className="w-3.5 h-3.5 text-purple-400" />
-              <span>Photo</span>
-            </span>
-            <span className="flex items-center gap-1.5 hover:text-purple-300 transition-colors">
-              <BarChart2 className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Poll</span>
-            </span>
-            <span className="flex items-center gap-1.5 hover:text-purple-300 transition-colors">
-              <Code className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Code Script</span>
-            </span>
-          </div>
-
-          <span className="text-[10px] text-zinc-500 font-mono hidden sm:inline">
-            Public feed
-          </span>
+        <div className="mt-4 flex items-center gap-2 border-t border-white/[0.07] pt-3 text-[11px] font-semibold text-zinc-400 sm:gap-3 sm:text-xs">
+          <span className="flex min-h-9 items-center gap-1.5 rounded-full px-2.5 transition-colors group-hover:bg-white/[0.04]"><Image className="h-4 w-4 text-purple-300" /> Photo</span>
+          <span className="flex min-h-9 items-center gap-1.5 rounded-full px-2.5 transition-colors group-hover:bg-white/[0.04]"><BarChart2 className="h-4 w-4 text-indigo-300" /> Poll</span>
+          <span className="flex min-h-9 items-center gap-1.5 rounded-full px-2.5 transition-colors group-hover:bg-white/[0.04]"><Code className="h-4 w-4 text-emerald-300" /> Code</span>
+          <span className="ml-auto hidden items-center gap-1.5 text-[10px] font-medium text-zinc-500 sm:flex"><SlidersHorizontal className="h-3.5 w-3.5" /> Public feed</span>
         </div>
-      </div>
+      </section>
 
-      {/* Feed Filters Segmented Controls Bar */}
-      <div className="flex items-center justify-between px-0.5">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none w-full sm:w-auto">
-          <button
-            onClick={() => setFeedFilter('all')}
-            className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-              feedFilter === 'all' 
-                ? 'bg-purple-600 text-white shadow-sm shadow-purple-900/30' 
-                : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            All Feed
-          </button>
-
-          <button
-            onClick={() => setFeedFilter('vip')}
-            className={`flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-              feedFilter === 'vip' 
-                ? 'bg-purple-600 text-white shadow-sm shadow-purple-900/30' 
-                : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            <Sparkles className="w-3 h-3 text-purple-300" />
-            <span>VIP Creators</span>
-          </button>
-
-          <button
-            onClick={() => setFeedFilter('media')}
-            className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-              feedFilter === 'media' 
-                ? 'bg-purple-600 text-white shadow-sm shadow-purple-900/30' 
-                : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            Media & Code
-          </button>
-
-          <button
-            onClick={() => setFeedFilter('following')}
-            className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-              feedFilter === 'following' 
-                ? 'bg-purple-600 text-white shadow-sm shadow-purple-900/30' 
-                : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            Following
-          </button>
+      <section aria-label="Feed filters" className="space-y-3">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-sm font-bold text-zinc-100">Latest posts</h2>
+          <span className="text-[11px] text-zinc-500">{filteredPosts.length} {filteredPosts.length === 1 ? 'post' : 'posts'}</span>
         </div>
-
-        <div className="hidden sm:flex items-center gap-1 text-[11px] text-zinc-500 font-mono shrink-0 ml-2">
-          <span>{filteredPosts.length} posts</span>
+        <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Choose feed">
+          {filters.map(filter => {
+            const active = feedFilter === filter.id;
+            return (
+              <button
+                key={filter.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFeedFilter(filter.id)}
+                className={`min-h-10 shrink-0 rounded-full px-4 text-xs font-bold transition-all active:scale-95 ${active
+                  ? 'border border-purple-400/30 bg-purple-500/15 text-purple-200 shadow-sm shadow-purple-950/30'
+                  : 'border border-zinc-800 bg-zinc-900/70 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                }`}
+              >
+                {filter.label}
+              </button>
+            );
+          })}
         </div>
-      </div>
+      </section>
 
-      {/* Main Post Stream List */}
-      <div className="space-y-3 sm:space-y-4">
+      <div className="space-y-4">
         {filteredPosts.length === 0 ? (
-          <div className="text-center py-12 px-6 rounded-2xl bg-zinc-900/40 border border-zinc-800/80 space-y-3">
-            <div className="w-10 h-10 mx-auto rounded-full bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <h3 className="text-sm font-bold text-zinc-200 font-display">No Posts to Display</h3>
-            <p className="text-xs text-zinc-400 max-w-sm mx-auto">
-              {feedFilter === 'following' 
-                ? 'You are not following any creators with posts yet. Discover and follow creators in Explore!'
+          <div className="rounded-3xl border border-dashed border-zinc-700/80 bg-zinc-900/40 px-6 py-12 text-center">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-purple-400/20 bg-purple-500/10 text-purple-300"><Sparkles className="h-5 w-5" /></div>
+            <h3 className="text-sm font-bold text-zinc-100">Nothing in this feed yet</h3>
+            <p className="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-zinc-400">
+              {feedFilter === 'following'
+                ? 'Follow creators in Explore to see their posts here.'
                 : feedFilter === 'vip'
-                ? 'No posts from VIP creators yet.'
-                : 'Share your thoughts, code, or photos to publish the first post on ACES.'}
+                ? 'There are no VIP creator posts right now.'
+                : 'Start the conversation with a photo, poll, or a thought.'}
             </p>
             <button
+              type="button"
               onClick={() => setIsPostComposerOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition-all shadow-md shadow-purple-900/40 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Create Post</span>
-            </button>
+              className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-purple-600 px-5 text-xs font-bold text-white shadow-lg shadow-purple-950/30 transition-colors hover:bg-purple-500 active:scale-95"
+            ><Plus className="h-4 w-4" /> Create a post</button>
           </div>
-        ) : (
-          filteredPosts.map(post => (
-            <PostCard key={post.id} post={post} />
-          ))
-        )}
+        ) : filteredPosts.map(post => <PostCard key={post.id} post={post} />)}
       </div>
-
     </div>
   );
 };

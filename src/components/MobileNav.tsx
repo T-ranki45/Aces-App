@@ -4,11 +4,11 @@ import { ActiveTab } from '../types';
 import { Home, Hash, Compass, MessageSquare, User, Plus } from 'lucide-react';
 
 export const MobileNav: React.FC = () => {
-  const { 
-    activeTab, setActiveTab, 
-    currentUser, setActiveProfileViewId, 
+  const {
+    activeTab, setActiveTab,
+    currentUser, setActiveProfileViewId,
     dmThreads, setIsPostComposerOpen,
-    activeDmThreadId 
+    activeDmThreadId
   } = useApp();
 
   // Hide bottom navigation during active direct message conversation on mobile to give full screen to chat
@@ -39,62 +39,59 @@ export const MobileNav: React.FC = () => {
       {activeTab !== 'messages' && (
         <button
           onClick={() => setIsPostComposerOpen(true)}
-          className="md:hidden fixed bottom-20 right-4 z-30 w-13 h-13 rounded-full bg-gradient-to-tr from-purple-600 to-indigo-500 text-white shadow-xl shadow-purple-950/60 border border-purple-400/30 flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+          className="md:hidden fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full border border-purple-400/30 bg-gradient-to-tr from-purple-600 to-indigo-500 text-white shadow-xl shadow-purple-950/60 transition-transform active:scale-95 cursor-pointer"
           title="Create New Post"
           aria-label="Create Post"
         >
-          <Plus className="w-6 h-6 stroke-[2.5]" />
+          <Plus className="h-6 w-6 stroke-[2.5]" />
         </button>
       )}
 
       {/* Fixed Bottom Navigation Bar */}
-      <nav 
+      <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-zinc-950/95 backdrop-blur-xl border-t border-zinc-800/80 px-2 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-zinc-800/80 bg-zinc-950/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl"
       >
-        <div className="grid grid-cols-5 items-center max-w-md mx-auto">
+        <div className="mx-auto grid max-w-md grid-cols-5 items-center">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
-            
+
             return (
               <button
                 key={item.id}
                 onClick={() => handleTabClick(item.id)}
-                className={`flex flex-col items-center justify-center py-1 rounded-xl transition-all relative cursor-pointer ${
-                  isActive 
-                    ? 'text-purple-400 font-bold' 
-                    : 'text-zinc-400 hover:text-zinc-200'
+                className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1.5 transition-[background-color,color,transform] duration-150 active:scale-95 cursor-pointer touch-manipulation ${
+                  isActive
+                    ? 'bg-purple-500/10 text-purple-300'
+                    : 'text-zinc-400 active:bg-zinc-800/70 hover:text-zinc-200'
                 }`}
                 aria-current={isActive ? 'page' : undefined}
+                aria-label={item.badge ? `${item.label}, ${item.badge} unread` : item.label}
               >
-                <div className="relative flex items-center justify-center">
+                <div className="relative flex h-6 items-center justify-center">
                   {item.id === 'profile' && currentUser?.avatar ? (
-                    <img 
-                      src={currentUser.avatar} 
-                      alt="" 
-                      className={`w-5 h-5 rounded-full object-cover border ${
-                        isActive ? 'border-purple-400 ring-1 ring-purple-400/40' : 'border-zinc-700'
+                    <img
+                      src={currentUser.avatar}
+                      alt=""
+                      className={`h-5 w-5 rounded-full border object-cover ${
+                        isActive ? 'border-purple-300 ring-2 ring-purple-400/30' : 'border-zinc-700'
                       }`}
                     />
                   ) : (
-                    <Icon className="w-5 h-5" />
+                    <Icon className={`h-5 w-5 transition-transform duration-150 ${isActive ? 'scale-105' : ''}`} />
                   )}
 
-                  {item.badge && item.badge > 0 && (
-                    <span className="absolute -top-1 -right-2 px-1.5 py-0.2 text-[9px] font-extrabold rounded-full bg-purple-600 text-white leading-tight min-w-[16px] text-center shadow-sm">
-                      {item.badge}
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span className="absolute -right-2 -top-1 min-w-4 rounded-full bg-purple-600 px-1 text-center text-[9px] font-extrabold leading-4 text-white shadow-sm">
+                      {item.badge > 99 ? '99+' : item.badge}
                     </span>
                   )}
                 </div>
 
-                <span className="text-[10px] tracking-tight mt-1 leading-none">
+                <span className={`text-[10px] leading-none tracking-tight ${isActive ? 'font-bold' : 'font-medium'}`}>
                   {item.label}
                 </span>
-
-                {isActive && (
-                  <span className="w-1 h-1 rounded-full bg-purple-400 mt-1" />
-                )}
               </button>
             );
           })}

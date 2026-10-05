@@ -48,9 +48,9 @@ const MainLayout: React.FC = () => {
 
       {/* Main Container Layout */}
       <div className={`flex-1 w-full max-w-7xl mx-auto flex gap-4 lg:gap-6 ${
-        isChatActive 
-          ? 'p-0 md:px-4 md:pt-4 h-[100dvh] md:h-auto' 
-          : 'px-2.5 sm:px-4 lg:px-6 pt-2 sm:pt-4'
+        isChatActive
+          ? 'p-0 md:px-4 md:pt-4 h-[100dvh] md:h-auto'
+          : 'px-2.5 sm:px-4 lg:px-6 pt-2 sm:pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0'
       }`}>
         
         {/* Desktop Left Sidebar Navigation Rail */}
