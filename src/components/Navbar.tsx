@@ -1,156 +1,98 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { Search, Plus, Sparkles, UserCheck, ShieldCheck, ChevronDown, Bell, Download, X } from 'lucide-react';
+import { Home, Hash, Compass, MessageSquare, User, Plus } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
-  const { 
-    currentUser, 
-    searchQuery, setSearchQuery, 
-    activeTab, setActiveTab, 
-    setIsPostComposerOpen, 
+  const {
+    currentUser,
+    searchQuery, setSearchQuery,
+    activeTab, setActiveTab,
+    setIsPostComposerOpen,
     setIsProfileSwitcherOpen,
     setIsInstallModalOpen,
     showToast
   } = useApp();
 
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchQuery(e.target.value);
-    if (e.target.value.trim().length > 0 && activeTab !== 'explore') {
-      setActiveTab('explore');
-    }
+  const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchQuery(event.target.value);
+    if (event.target.value.trim() && activeTab !== 'explore') setActiveTab('explore');
   };
 
-  const getScreenTitle = () => {
-    switch (activeTab) {
-      case 'home': return 'Feed';
-      case 'servers': return 'Servers';
-      case 'explore': return 'Explore';
-      case 'messages': return 'Chat';
-      case 'profile': return 'Profile';
-      default: return 'ACES';
+  const openProfile = () => {
+    if (currentUser) {
+      // Keep navigation behavior in sync with the profile tab.
+      setActiveTab('profile');
     }
+    setIsProfileSwitcherOpen(true);
   };
+
+  const screenTitle: Record<string, string> = {
+    home: 'Feed', servers: 'Communities', explore: 'Explore', messages: 'Messages', profile: 'Profile'
+  };
+
+  const navItems = [
+    { id: 'home', label: 'Feed', icon: Home },
+    { id: 'servers', label: 'Servers', icon: Hash },
+    { id: 'explore', label: 'Explore', icon: Compass },
+    { id: 'messages', label: 'Chat', icon: MessageSquare },
+    { id: 'profile', label: 'Profile', icon: User }
+  ];
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-xl">
-      <div className="w-full px-3.5 sm:px-6 h-13 sm:h-14 flex items-center justify-between gap-3">
-        
-        {/* Brand Logo & Mobile Screen Title */}
-        <div 
+    <header className="sticky top-0 z-40 w-full border-b border-white/[0.06] bg-zinc-950/90 pt-[env(safe-area-inset-top)] backdrop-blur-2xl">
+      <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
+        <button
+          type="button"
           onClick={() => setActiveTab('home')}
-          className="flex items-center gap-2 cursor-pointer group shrink-0"
+          className="group flex shrink-0 items-center gap-2.5 rounded-xl text-left"
+          aria-label="ACES home"
         >
-          <div className="relative flex items-center justify-center w-7.5 h-7.5 sm:w-8 sm:h-8 rounded-lg bg-zinc-900 border border-zinc-800 shadow-inner group-hover:border-purple-500/60 transition-colors">
-            <span className="text-xs font-bold text-purple-400">♠️</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-sm font-black tracking-wider font-display text-zinc-100">
-              ACES
-            </span>
-            <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[9px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20 uppercase tracking-widest">
-              NETWORK
-            </span>
-          </div>
-        </div>
+          <span className="flex h-9 w-9 items-center justify-center rounded-2xl border border-purple-300/20 bg-gradient-to-br from-purple-500/20 to-indigo-500/10 text-lg text-purple-200 shadow-inner shadow-purple-950/30">♠</span>
+          <span className="text-sm font-black tracking-[0.16em] text-white">ACES<span className="hidden text-purple-300 sm:inline">.</span></span>
+          <span className="hidden rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-[9px] font-bold uppercase tracking-widest text-zinc-400 md:inline">Community</span>
+        </button>
 
-        {/* Global Search Input (Desktop) */}
-        <div className="hidden md:flex flex-1 max-w-md mx-4">
-          <div className="relative w-full">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={handleSearchChange}
-              placeholder="Search creators, #tags, or topic servers..."
-              className="w-full pl-10 pr-4 py-1.5 rounded-full bg-zinc-900/90 border border-zinc-800/80 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-purple-500/60 focus:ring-1 focus:ring-purple-500/40 transition-all"
-            />
-            {searchQuery && (
-              <button 
-                onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200"
-              >
-                <X className="w-3.5 h-3.5" />
+        <nav className="hidden items-center gap-1 rounded-2xl border border-white/[0.06] bg-white/[0.025] p-1 md:flex" aria-label="Primary navigation">
+          {navItems.map(({ id, label, icon: Icon }) => {
+            const active = activeTab === id;
+            return (
+              <button key={id} type="button" onClick={() => setActiveTab(id as typeof activeTab)} aria-current={active ? 'page' : undefined}
+                className={`flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold transition-colors ${active ? 'bg-purple-500/15 text-purple-200' : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'}`}>
+                <Icon className="h-4 w-4" /> {label}
               </button>
-            )}
-          </div>
-        </div>
+            );
+          })}
+        </nav>
 
-        {/* Action Controls & Active Profile Switcher */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          
-          {/* Create Post Button (Desktop) */}
-          <button
-            onClick={() => setIsPostComposerOpen(true)}
-            className="hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-purple-900/30 hover:shadow-purple-700/40 transition-all cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Post</span>
+        <div className="flex min-w-0 items-center justify-end gap-2">
+          <label className="hidden min-w-0 items-center gap-2 rounded-full border border-white/[0.07] bg-white/[0.03] px-3 py-2 md:flex md:w-48 lg:w-64">
+            <svg className="h-4 w-4 shrink-0 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+            <input value={searchQuery} onChange={handleSearchChange} placeholder="Search ACES" className="w-full min-w-0 bg-transparent text-xs text-zinc-100 outline-none placeholder:text-zinc-500" aria-label="Search ACES" />
+          </label>
+          <button type="button" onClick={() => setActiveTab('explore')} aria-label="Search" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.07] bg-white/[0.03] text-zinc-300 transition-colors hover:bg-white/[0.07] md:hidden">
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
           </button>
-
-          {/* Search Button (Mobile quick trigger) */}
-          <button
-            onClick={() => setActiveTab('explore')}
-            className={`md:hidden p-2 rounded-full border text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer ${
-              activeTab === 'explore' ? 'bg-purple-950/40 border-purple-500/40 text-purple-300' : 'bg-zinc-900 border-zinc-800'
-            }`}
-            title="Search"
-            aria-label="Search"
-          >
-            <Search className="w-4 h-4" />
+          <button type="button" onClick={() => setIsInstallModalOpen(true)} aria-label="Install app" title="Install app" className="hidden h-10 items-center gap-2 rounded-full border border-purple-300/15 bg-purple-500/10 px-3 text-xs font-semibold text-purple-200 transition-colors hover:bg-purple-500/20 sm:flex">
+            <span aria-hidden="true">↓</span><span className="hidden lg:inline">Install</span>
           </button>
-
-          {/* Install App Button */}
-          <button
-            onClick={() => setIsInstallModalOpen(true)}
-            className="p-2 sm:p-2.5 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-300 hover:bg-purple-600 hover:text-white transition-all relative cursor-pointer"
-            title="Install Mobile / Desktop App"
-            aria-label="Install App"
-          >
-            <Download className="w-4 h-4" />
+          <button type="button" onClick={() => showToast('No new notifications', 'info')} aria-label="Notifications" className="relative flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.07] bg-white/[0.03] text-zinc-300 transition-colors hover:bg-white/[0.07]">
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+            <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-purple-300" />
           </button>
-
-          {/* Quick Notification Icon */}
-          <button
-            onClick={() => showToast('No new notifications', 'info')}
-            className="p-2 sm:p-2.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:border-zinc-700 transition-colors relative cursor-pointer"
-            title="Notifications"
-            aria-label="Notifications"
-          >
-            <Bell className="w-4 h-4" />
-            <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-purple-500" />
-          </button>
-
-          {/* Active Profile Trigger Switcher */}
-          <button
-            onClick={() => setIsProfileSwitcherOpen(true)}
-            className="flex items-center gap-2 pl-1.5 sm:pl-2 pr-2 sm:pr-3 py-1 rounded-full bg-zinc-900 border border-zinc-800/90 hover:border-purple-500/50 hover:bg-zinc-850 transition-all cursor-pointer group"
-            title="Switch Profile / Account"
-          >
-            <div className="relative">
-              <img
-                src={currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'}
-                alt={currentUser?.name}
-                referrerPolicy="no-referrer"
-                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover border border-zinc-700 group-hover:border-purple-400 transition-colors"
-              />
-              <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-emerald-500 border border-zinc-950" />
-            </div>
-
-            <div className="hidden lg:flex flex-col text-left">
-              <div className="flex items-center gap-1">
-                <span className="text-xs font-semibold text-zinc-100 group-hover:text-purple-300 transition-colors">
-                  {currentUser?.name || 'Creator'}
-                </span>
-                {currentUser?.isVerified && <ShieldCheck className="w-3.5 h-3.5 text-purple-400" />}
-              </div>
-              <span className="text-[10px] text-zinc-400 -mt-0.5">Switch Profile</span>
-            </div>
-
-            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-200 transition-colors hidden sm:block" />
+          <button type="button" onClick={openProfile} aria-label="Open profile and account switcher" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-purple-300/30 p-0.5 transition-transform active:scale-95 sm:h-11 sm:w-11">
+            <img src={currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'} alt="" referrerPolicy="no-referrer" className="h-full w-full rounded-full object-cover" />
           </button>
         </div>
-
       </div>
+      <div className="px-4 pb-2 md:hidden">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-purple-300/70">ACES community</p>
+        <h1 className="text-lg font-extrabold tracking-tight text-white">{screenTitle[activeTab] || 'ACES'}</h1>
+      </div>
+      {activeTab !== 'messages' && (
+        <button type="button" onClick={() => setIsPostComposerOpen(true)} aria-label="Create a post" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-2xl border border-purple-300/30 bg-gradient-to-br from-purple-500 to-indigo-600 text-white shadow-xl shadow-purple-950/50 transition-transform active:scale-95 md:hidden">
+          <Plus className="h-6 w-6" />
+        </button>
+      )}
     </header>
   );
 };
