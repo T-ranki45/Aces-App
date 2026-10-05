@@ -1,13 +1,12 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { Home, Hash, Compass, MessageSquare, User, Plus } from 'lucide-react';
+import { Home, Hash, Compass, MessageSquare, User } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
   const {
     currentUser,
     searchQuery, setSearchQuery,
     activeTab, setActiveTab,
-    setIsPostComposerOpen,
     setIsProfileSwitcherOpen,
     setIsInstallModalOpen,
     showToast
@@ -19,10 +18,6 @@ export const Navbar: React.FC = () => {
   };
 
   const openProfile = () => {
-    if (currentUser) {
-      // Keep navigation behavior in sync with the profile tab.
-      setActiveTab('profile');
-    }
     setIsProfileSwitcherOpen(true);
   };
 
@@ -88,11 +83,6 @@ export const Navbar: React.FC = () => {
         <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-purple-300/70">ACES community</p>
         <h1 className="text-lg font-extrabold tracking-tight text-white">{screenTitle[activeTab] || 'ACES'}</h1>
       </div>
-      {activeTab !== 'messages' && (
-        <button type="button" onClick={() => setIsPostComposerOpen(true)} aria-label="Create a post" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-2xl border border-purple-300/30 bg-gradient-to-br from-purple-500 to-indigo-600 text-white shadow-xl shadow-purple-950/50 transition-transform active:scale-95 md:hidden">
-          <Plus className="h-6 w-6" />
-        </button>
-      )}
     </header>
   );
 };
