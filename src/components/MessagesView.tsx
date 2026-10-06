@@ -1,45 +1,18 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { User, DirectMessage } from '../types';
-import { 
-  MessageSquare, Send, ShieldCheck, Image, 
-  Smile, CheckCheck, Sparkles, Search, 
-  ArrowLeft, MoreVertical, Phone, Video, Mic, 
-  Paperclip, MessageSquarePlus, Users, X, Check, ArrowRight,
-  Heart, Play, Pause, Bell, BellOff, Trash2, User as UserIcon, Info,
-  Camera, Lock
-} from 'lucide-react';
+import { User } from '../types';
+import { ArrowLeft, ArrowRight, Bell, BellOff, CheckCheck, Image, Info, LockKeyhole, MessageCircle, MessageSquarePlus, Mic, MoreHorizontal, Phone, Search, Send, ShieldCheck, Video, X, Users } from 'lucide-react';
 
 export const ICEBREAKER_PROMPTS = [
-  {
-    id: 'minimal',
-    category: 'Minimal & Sleek',
-    text: "Hey — quick sync on the ACES workspace whenever you have a moment.",
-    hint: 'Concise intro'
-  },
-  {
-    id: 'casual',
-    category: 'Modern & Casual',
-    text: "Hey! 👋 Caught your latest updates on the network — great vibes. What are you building next?",
-    hint: 'Friendly check-in'
-  },
-  {
-    id: 'engaging',
-    category: 'Collab & Creative',
-    text: "Hey! Saw your profile on ACES and wanted to connect. Are you open to collaborating?",
-    hint: 'Collaborative invite'
-  }
+  { id: 'minimal', category: 'Minimal & Sleek', text: 'Hey — quick sync on the ACES workspace whenever you have a moment.', hint: 'Concise intro' },
+  { id: 'casual', category: 'Modern & Casual', text: 'Hey! 👋 Caught your latest updates on the network — great vibes. What are you building next?', hint: 'Friendly check-in' },
+  { id: 'engaging', category: 'Collab & Creative', text: 'Hey! Saw your profile on ACES and wanted to connect. Are you open to collaborating?', hint: 'Collaborative invite' }
 ];
+const FALLBACK_AVATAR = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80';
+const presenceLabel = (status?: string) => status === 'online' ? 'Online' : status === 'in_atelier' ? 'In the studio' : status === 'away' ? 'Away' : 'Offline';
 
 export const MessagesView: React.FC = () => {
-  const { 
-    dmThreads, activeDmThreadId, setActiveDmThreadId, 
-    directMessages, sendDirectMessage, 
-    currentUser, users, showToast, setActiveTab,
-    toggleFollowUser, toggleDirectMessageReaction,
-    setActiveProfileViewId, isFollowingUser
-  } = useApp();
-
+  const { dmThreads, activeDmThreadId, setActiveDmThreadId, directMessages, sendDirectMessage, currentUser, users, showToast, setActiveTab, toggleDirectMessageReaction, setActiveProfileViewId, startDmWithUser } = useApp();
   const [messageInput, setMessageInput] = useState('');
   const [filterQuery, setFilterQuery] = useState('');
   const [isNewChatOpen, setIsNewChatOpen] = useState(false);
@@ -47,580 +20,95 @@ export const MessagesView: React.FC = () => {
   const [isRecording, setIsRecording] = useState(false);
   const [isChatSearchOpen, setIsChatSearchOpen] = useState(false);
   const [chatSearchQuery, setChatSearchQuery] = useState('');
-  const [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false);
-  const [isOptionsMenuOpen, setIsOptionsMenuOpen] = useState(false);
-  const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
-  const [isMuted, setIsMuted] = useState(false);
-
+  const [mutedThreads, setMutedThreads] = useState<Set<string>>(() => new Set());
+  const [isThreadMenuOpen, setIsThreadMenuOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const activeThread = dmThreads.find(thread => thread.id === activeDmThreadId);
+  const currentDms = activeThread ? directMessages[activeThread.id] || [] : [];
+  const filteredActiveDms = useMemo(() => {
+    const query = chatSearchQuery.trim().toLowerCase();
+    return query ? currentDms.filter(message => message.content.toLowerCase().includes(query)) : currentDms;
+  }, [currentDms, chatSearchQuery]);
+  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [currentDms]);
+  useEffect(() => { if (!activeDmThreadId && dmThreads.length && window.innerWidth >= 768) setActiveDmThreadId(dmThreads[0].id); }, [dmThreads, activeDmThreadId, setActiveDmThreadId]);
+  useEffect(() => { setIsChatSearchOpen(false); setChatSearchQuery(''); setIsThreadMenuOpen(false); }, [activeDmThreadId]);
 
-  const activeThread = dmThreads.find(t => t.id === activeDmThreadId);
-  const currentDms = activeThread ? (directMessages[activeThread.id] || []) : [];
-
-  const filteredActiveDms = chatSearchQuery.trim()
-    ? currentDms.filter(m => m.content.toLowerCase().includes(chatSearchQuery.toLowerCase()))
-    : currentDms;
-
-  // Scroll to bottom on new messages
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [currentDms]);
-
-  // Set default active thread if none selected on desktop
-  useEffect(() => {
-    if (!activeDmThreadId && dmThreads.length > 0 && window.innerWidth >= 768) {
-      setActiveDmThreadId(dmThreads[0].id);
-    }
-  }, [dmThreads, activeDmThreadId, setActiveDmThreadId]);
-
-  // Clear active chat search state on thread change
-  useEffect(() => {
-    setIsChatSearchOpen(false);
-    setChatSearchQuery('');
-  }, [activeDmThreadId]);
-
-  const handleSendMessage = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSendMessage = (event: React.FormEvent) => {
+    event.preventDefault();
     if (!messageInput.trim() || !activeThread) return;
-
-    sendDirectMessage(activeThread.id, messageInput);
+    sendDirectMessage(activeThread.id, messageInput.trim());
     setMessageInput('');
+    if (composerRef.current) composerRef.current.style.height = 'auto';
   };
-
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file && activeThread) {
-      const reader = new FileReader();
-      reader.onload = (evt) => {
-        if (evt.target?.result) {
-          sendDirectMessage(activeThread.id, '', evt.target.result as string);
-          showToast('Image attachment sent', 'success');
-        }
-      };
-      reader.readAsDataURL(file);
-    }
+  const handleComposerKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); }
   };
-
-  const handleSimulatedVoiceNote = () => {
+  const handlePhotoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file || !activeThread) return;
+    if (!file.type.startsWith('image/')) { showToast('Choose an image file to attach.', 'info'); event.target.value = ''; return; }
+    const reader = new FileReader();
+    reader.onload = result => { if (typeof result.target?.result === 'string') { sendDirectMessage(activeThread.id, '', result.target.result); showToast('Image attachment sent', 'success'); } };
+    reader.onerror = () => showToast('Could not read that image. Please try again.', 'info');
+    reader.readAsDataURL(file);
+    event.target.value = '';
+  };
+  const handleVoiceNote = () => {
+    if (!activeThread || isRecording) return;
+    const threadId = activeThread.id;
+    setIsRecording(true); showToast('🎤 Recording audio note...', 'info');
+    window.setTimeout(() => { setIsRecording(false); sendDirectMessage(threadId, '🎵 Voice note (0:04) — [▶] ──────────────'); showToast('Voice message sent!', 'success'); }, 2000);
+  };
+  const filteredThreads = useMemo(() => {
+    const query = filterQuery.trim().toLowerCase();
+    if (!query) return dmThreads;
+    return dmThreads.filter(thread => thread.participant.name.toLowerCase().includes(query) || thread.participant.handle.toLowerCase().includes(query) || (directMessages[thread.id] || []).some(message => message.content.toLowerCase().includes(query)));
+  }, [dmThreads, filterQuery, directMessages]);
+  const filteredContacts = users.filter(user => {
+    if (user.id === currentUser?.id) return false;
+    const query = contactSearchQuery.trim().toLowerCase();
+    return !query || user.name.toLowerCase().includes(query) || user.handle.toLowerCase().includes(query);
+  });
+  const handleStartChat = (contact: User) => { startDmWithUser(contact); setIsNewChatOpen(false); setContactSearchQuery(''); };
+  const openProfile = () => { if (activeThread) { setActiveProfileViewId(activeThread.participant.id); setActiveTab('profile'); } };
+  const toggleMute = () => {
     if (!activeThread) return;
-    setIsRecording(true);
-    showToast('🎤 Recording audio note...', 'info');
-
-    setTimeout(() => {
-      setIsRecording(false);
-      sendDirectMessage(
-        activeThread.id, 
-        '🎵 Voice note (0:04) — [▶] ──────────────'
-      );
-      showToast('Voice message sent!', 'success');
-    }, 2000);
+    const wasMuted = mutedThreads.has(activeThread.id);
+    setMutedThreads(previous => { const next = new Set(previous); wasMuted ? next.delete(activeThread.id) : next.add(activeThread.id); return next; });
+    setIsThreadMenuOpen(false); showToast(wasMuted ? 'Notifications enabled for this chat' : 'Chat muted on this device', 'info');
   };
+  const quickReactions = ['❤️', '😂', '🔥', '👏'];
 
-  // Filter existing threads by name, handle, or past messages
-  const filteredThreads = dmThreads.filter(t => {
-    const query = filterQuery.toLowerCase();
-    const nameMatch = t.participant.name.toLowerCase().includes(query) ||
-                      t.participant.handle.toLowerCase().includes(query);
-    if (nameMatch) return true;
-
-    const threadDms = directMessages[t.id] || [];
-    return threadDms.some(m => m.content.toLowerCase().includes(query));
-  });
-
-  // Filter contacts for New Chat Modal
-  const otherUsers = users.filter(u => u.id !== currentUser?.id);
-  const filteredContacts = otherUsers.filter(u => {
-    if (!contactSearchQuery.trim()) return true;
-    const q = contactSearchQuery.toLowerCase();
-    return u.name.toLowerCase().includes(q) || u.handle.toLowerCase().includes(q);
-  });
-
-  const handleStartChatWithContact = (contact: User) => {
-    const threadId = 'dm_' + contact.id;
-    setActiveDmThreadId(threadId);
-    setIsNewChatOpen(false);
-  };
-
-  const quickEmojis = ['❤️', '🔥', '👍', '👏', '😂', '✨', '⚡'];
-
-  return (
-    <div className={`w-full flex bg-zinc-950 overflow-hidden relative ${
-      activeDmThreadId 
-        ? 'fixed inset-0 z-50 md:relative md:inset-auto md:z-auto h-[100dvh] md:h-[calc(100vh-5rem)] rounded-none md:rounded-2xl md:border md:border-zinc-800/80 md:shadow-2xl' 
-        : 'h-[calc(100vh-6.5rem)] md:h-[calc(100vh-5rem)] rounded-2xl border border-zinc-800/80 shadow-2xl'
-    }`}>
-      
-      {/* 1. Left Sidebar: Inbox & Conversations (Hidden on mobile if a conversation is open) */}
-      <div className={`w-full md:w-[340px] lg:w-[380px] border-r border-zinc-800/80 bg-zinc-900/70 flex flex-col shrink-0 transition-all ${
-        activeDmThreadId ? 'hidden md:flex' : 'flex'
-      }`}>
-        
-        {/* Inbox Header */}
-        <div className="px-4 py-3.5 bg-zinc-900 border-b border-zinc-800/80 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
-            <img
-              src={currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'}
-              alt={currentUser?.name}
-              referrerPolicy="no-referrer"
-              className="w-8 h-8 rounded-full object-cover border border-zinc-700"
-            />
-            <div className="leading-tight">
-              <span className="text-xs font-bold text-zinc-100 block truncate max-w-[130px]">
-                {currentUser?.name || 'Direct Messages'}
-              </span>
-              <span className="text-[10px] text-purple-400 font-semibold flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Active Inbox
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 text-zinc-400">
-            <button 
-              onClick={() => setIsNewChatOpen(true)}
-              className="p-2 rounded-full hover:bg-purple-950/40 text-purple-300 hover:text-purple-200 transition-colors cursor-pointer"
-              title="New Conversation"
-            >
-              <MessageSquarePlus className="w-4.5 h-4.5" />
-            </button>
-            <button 
-              className="p-2 rounded-full hover:bg-zinc-800 hover:text-zinc-200 transition-colors cursor-pointer"
-              title="Community Servers"
-              onClick={() => setActiveTab('servers')}
-            >
-              <Users className="w-4.5 h-4.5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Search Conversations Input */}
-        <div className="p-3 border-b border-zinc-800/60 shrink-0 space-y-1.5">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-500" />
-            <input
-              type="text"
-              value={filterQuery}
-              onChange={(e) => setFilterQuery(e.target.value)}
-              placeholder="Search conversations..."
-              className="w-full pl-9 pr-8 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-purple-500/60"
-            />
-            {filterQuery && (
-              <button
-                onClick={() => setFilterQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 p-0.5"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Chat Threads List */}
-        <div className="flex-1 overflow-y-auto divide-y divide-zinc-900/80 bg-zinc-950">
-          {filteredThreads.length === 0 ? (
-            <div className="p-6 text-center space-y-3">
-              <div className="w-10 h-10 mx-auto rounded-full bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
-                <MessageSquare className="w-5 h-5" />
-              </div>
-              <p className="text-xs font-bold text-zinc-300">No conversations yet</p>
-              <p className="text-[11px] text-zinc-500 leading-relaxed max-w-xs mx-auto">
-                Start a conversation with fellow creators from your network or from the Explore tab.
-              </p>
-              <button
-                onClick={() => setIsNewChatOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition-all shadow-sm cursor-pointer"
-              >
-                <MessageSquarePlus className="w-3.5 h-3.5" />
-                <span>Start New Chat</span>
-              </button>
-            </div>
-          ) : (
-            filteredThreads.map(thread => {
-              const isSelected = activeDmThreadId === thread.id;
-              const user = thread.participant;
-              const threadDms = directMessages[thread.id] || [];
-              const lastDm = threadDms[threadDms.length - 1];
-
-              return (
-                <button
-                  key={thread.id}
-                  onClick={() => setActiveDmThreadId(thread.id)}
-                  className={`w-full px-3.5 py-3 flex items-center gap-3 transition-colors text-left border-b border-zinc-900/60 cursor-pointer ${
-                    isSelected 
-                      ? 'bg-purple-950/30 text-zinc-100 border-l-2 border-l-purple-500' 
-                      : 'hover:bg-zinc-900/60 text-zinc-300'
-                  }`}
-                >
-                  <div className="relative shrink-0">
-                    <img
-                      src={user.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'}
-                      alt={user.name}
-                      referrerPolicy="no-referrer"
-                      className="w-10 h-10 rounded-full object-cover border border-zinc-700"
-                    />
-                    <span className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border border-zinc-950 ${
-                      user.status === 'online' ? 'bg-emerald-500' : 'bg-zinc-600'
-                    }`} />
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1 min-w-0">
-                        <span className="text-xs font-bold text-zinc-100 truncate">{user.name}</span>
-                        {user.isVerified && <ShieldCheck className="w-3.5 h-3.5 text-purple-400 shrink-0" />}
-                      </div>
-                      <span className="text-[10px] text-zinc-500 font-mono shrink-0">
-                        {lastDm ? lastDm.timestamp : thread.lastMessageTime}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between mt-0.5">
-                      <p className="text-xs text-zinc-400 truncate flex-1 pr-2">
-                        {lastDm ? lastDm.content : thread.lastMessage}
-                      </p>
-                      {lastDm && lastDm.senderId === currentUser?.id && (
-                        <CheckCheck className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                      )}
-                      {thread.unreadCount > 0 && (
-                        <span className="px-1.5 py-0.2 rounded-full bg-purple-600 text-white text-[9px] font-bold">
-                          {thread.unreadCount}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </button>
-              );
-            })
-          )}
-        </div>
-
-      </div>
-
-      {/* 2. Active Chat Conversation Pane */}
-      {activeThread ? (
-        <div className={`flex-1 flex flex-col bg-zinc-950 relative min-w-0 h-full transition-all ${
-          activeDmThreadId ? 'flex' : 'hidden md:flex'
-        }`}>
-          
-          {/* Top Conversation Header */}
-          <div className="px-3 sm:px-4 py-2.5 bg-zinc-900/90 border-b border-zinc-800 flex items-center justify-between shrink-0 relative z-20 min-h-[56px]">
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-              <button 
-                onClick={() => setActiveDmThreadId(null)}
-                className="p-1 -ml-1 rounded-full hover:bg-zinc-800 text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer flex items-center justify-center shrink-0 md:hidden"
-                title="Back to inbox"
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </button>
-
-              <div 
-                onClick={() => {
-                  setActiveProfileViewId(activeThread.participant.id);
-                  setActiveTab('profile');
-                }}
-                className="relative shrink-0 cursor-pointer group"
-              >
-                <img
-                  src={activeThread.participant.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'}
-                  alt={activeThread.participant.name}
-                  referrerPolicy="no-referrer"
-                  className="w-9 h-9 rounded-full object-cover group-hover:ring-2 group-hover:ring-purple-400 transition-all border border-zinc-700"
-                />
-                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border border-zinc-900 bg-emerald-500" />
-              </div>
-
-              <div 
-                onClick={() => {
-                  setActiveProfileViewId(activeThread.participant.id);
-                  setActiveTab('profile');
-                }}
-                className="min-w-0 flex-1 cursor-pointer"
-              >
-                <div className="flex items-center gap-1.5">
-                  <h2 className="text-xs sm:text-sm font-bold text-zinc-100 truncate leading-tight">
-                    {activeThread.participant.name}
-                  </h2>
-                  {activeThread.participant.isVerified && (
-                    <ShieldCheck className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                  )}
-                </div>
-                <p className="text-[10px] text-emerald-400 font-medium truncate">
-                  Active now
-                </p>
-              </div>
-            </div>
-
-            {/* Conversation Action Buttons */}
-            <div className="flex items-center gap-1 text-zinc-400 shrink-0">
-              <button 
-                onClick={() => showToast(`Starting voice call with ${activeThread.participant.name}...`, 'info')}
-                className="p-2 rounded-full hover:bg-zinc-800 hover:text-zinc-100 transition-colors cursor-pointer"
-                title="Voice Call"
-              >
-                <Phone className="w-4 h-4" />
-              </button>
-              <button 
-                onClick={() => showToast(`Connecting video call with ${activeThread.participant.name}...`, 'info')}
-                className="p-2 rounded-full hover:bg-zinc-800 hover:text-zinc-100 transition-colors cursor-pointer"
-                title="Video Call"
-              >
-                <Video className="w-4 h-4" />
-              </button>
-              <button 
-                onClick={() => setIsChatSearchOpen(!isChatSearchOpen)}
-                className="p-2 rounded-full hover:bg-zinc-800 hover:text-zinc-100 transition-colors cursor-pointer"
-                title="Search conversation"
-              >
-                <Search className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* Search inside active chat banner */}
-          {isChatSearchOpen && (
-            <div className="px-3 py-2 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between gap-2 shrink-0">
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-500" />
-                <input
-                  type="text"
-                  value={chatSearchQuery}
-                  onChange={(e) => setChatSearchQuery(e.target.value)}
-                  placeholder="Search in conversation..."
-                  className="w-full pl-8 pr-7 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none"
-                  autoFocus
-                />
-                {chatSearchQuery && (
-                  <button onClick={() => setChatSearchQuery('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-500">
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-              <button 
-                onClick={() => { setIsChatSearchOpen(false); setChatSearchQuery(''); }}
-                className="text-xs text-zinc-400 hover:text-zinc-200 px-2 py-1"
-              >
-                Done
-              </button>
-            </div>
-          )}
-
-          {/* Messages Stream */}
-          <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 relative bg-zinc-950">
-            
-            {/* Encryption & Security Notice */}
-            <div className="flex justify-center">
-              <span className="px-3 py-1 rounded-full bg-zinc-900/80 border border-zinc-800/80 text-[10px] text-zinc-400 flex items-center gap-1.5 shadow-sm">
-                <Lock className="w-3 h-3 text-purple-400" />
-                <span>Direct messages are private & secure</span>
-              </span>
-            </div>
-
-            {/* Icebreaker Prompts (if empty chat) */}
-            {currentDms.length === 0 && (
-              <div className="max-w-md mx-auto py-6 space-y-3">
-                <div className="text-center space-y-1 text-zinc-400">
-                  <p className="text-xs font-bold text-zinc-200">Start the conversation</p>
-                  <p className="text-[11px]">Choose a quick opening prompt or write your own message below:</p>
-                </div>
-
-                <div className="space-y-2">
-                  {ICEBREAKER_PROMPTS.map(pr => (
-                    <button
-                      key={pr.id}
-                      onClick={() => sendDirectMessage(activeThread.id, pr.text)}
-                      className="w-full p-2.5 rounded-xl bg-zinc-900/70 hover:bg-purple-950/30 border border-zinc-800 hover:border-purple-500/40 text-left transition-all group cursor-pointer"
-                    >
-                      <span className="text-[10px] font-bold text-purple-400 block mb-0.5">{pr.category}</span>
-                      <p className="text-xs text-zinc-300 group-hover:text-zinc-100 italic">"{pr.text}"</p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Rendered Messages */}
-            {filteredActiveDms.map(msg => {
-              const isOwn = msg.senderId === currentUser?.id;
-
-              return (
-                <div key={msg.id} className={`flex items-end gap-2 group ${isOwn ? 'flex-row-reverse' : ''}`}>
-                  <div className={`max-w-[82%] sm:max-w-md ${isOwn ? 'items-end' : 'items-start'}`}>
-                    
-                    <div className={`p-3 rounded-2xl text-xs leading-relaxed shadow-sm ${
-                      isOwn 
-                        ? 'bg-purple-950/70 border border-purple-500/40 text-zinc-100 rounded-br-none' 
-                        : 'bg-zinc-900 border border-zinc-800 text-zinc-200 rounded-bl-none'
-                    }`}>
-                      {msg.content && (
-                        <p className="whitespace-pre-line break-words">{msg.content}</p>
-                      )}
-
-                      {msg.mediaUrl && (
-                        <div className="mt-1.5 rounded-xl overflow-hidden border border-zinc-800 max-w-sm">
-                          <img src={msg.mediaUrl} alt="Attached" className="w-full object-cover max-h-60" referrerPolicy="no-referrer" />
-                        </div>
-                      )}
-
-                      <div className={`flex items-center gap-1.5 mt-1 text-[9px] text-zinc-400 ${isOwn ? 'justify-end' : ''}`}>
-                        <span className="font-mono">{msg.timestamp}</span>
-                        {isOwn && <CheckCheck className="w-3 h-3 text-cyan-400" />}
-                      </div>
-                    </div>
-
-                    {/* Reactions Bar */}
-                    {msg.reactions && msg.reactions.length > 0 && (
-                      <div className={`flex flex-wrap gap-1 mt-1 ${isOwn ? 'justify-end' : ''}`}>
-                        {msg.reactions.map((rx, idx) => (
-                          <button
-                            key={idx}
-                            onClick={() => toggleDirectMessageReaction(activeThread.id, msg.id, rx.emoji)}
-                            className="px-1.5 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-[10px] flex items-center gap-1 cursor-pointer"
-                          >
-                            <span>{rx.emoji}</span>
-                            <span className="text-zinc-400 font-mono">{rx.count}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-            <div ref={messagesEndRef} />
-          </div>
-
-          {/* Sticky Bottom Message Composer */}
-          <div className="p-2.5 sm:p-3 bg-zinc-900/95 border-t border-zinc-800 shrink-0">
-            <form onSubmit={handleSendMessage} className="flex items-center gap-2">
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handlePhotoUpload}
-                accept="image/*"
-                className="hidden"
-              />
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="p-2 rounded-full text-zinc-400 hover:text-purple-300 hover:bg-zinc-800 transition-colors cursor-pointer"
-                title="Send Photo"
-              >
-                <Image className="w-5 h-5" />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleSimulatedVoiceNote}
-                className={`p-2 rounded-full transition-colors cursor-pointer ${
-                  isRecording ? 'text-rose-400 bg-rose-950/40 animate-pulse' : 'text-zinc-400 hover:text-purple-300 hover:bg-zinc-800'
-                }`}
-                title="Voice Note"
-              >
-                <Mic className="w-5 h-5" />
-              </button>
-
-              <input
-                type="text"
-                value={messageInput}
-                onChange={(e) => setMessageInput(e.target.value)}
-                placeholder="Type a message..."
-                className="flex-1 py-2 px-3.5 rounded-full bg-zinc-950 border border-zinc-800 text-xs sm:text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-purple-500/60"
-              />
-
-              <button
-                type="submit"
-                disabled={!messageInput.trim()}
-                className="p-2 sm:px-4 sm:py-2 rounded-full bg-purple-600 hover:bg-purple-500 disabled:opacity-40 disabled:hover:bg-purple-600 text-white font-bold text-xs transition-all shadow-md cursor-pointer flex items-center gap-1.5"
-              >
-                <Send className="w-4 h-4" />
-                <span className="hidden sm:inline">Send</span>
-              </button>
-            </form>
-          </div>
-
-        </div>
-      ) : (
-        /* Empty Conversation State on Desktop */
-        <div className="hidden md:flex flex-1 flex-col items-center justify-center p-8 bg-zinc-950 text-center space-y-3">
-          <div className="w-14 h-14 rounded-full bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
-            <MessageSquare className="w-7 h-7" />
-          </div>
-          <h3 className="text-base font-bold text-zinc-200">Select a Conversation</h3>
-          <p className="text-xs text-zinc-400 max-w-sm">
-            Choose an existing direct message thread from the left or start a new conversation with creators.
-          </p>
-          <button
-            onClick={() => setIsNewChatOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition-all shadow-md cursor-pointer"
-          >
-            <MessageSquarePlus className="w-4 h-4" />
-            <span>New Chat</span>
-          </button>
-        </div>
-      )}
-
-      {/* New Conversation Modal */}
-      {isNewChatOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden shadow-2xl space-y-3 p-4">
-            <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
-              <h3 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
-                <MessageSquarePlus className="w-4 h-4 text-purple-400" />
-                <span>New Conversation</span>
-              </h3>
-              <button 
-                onClick={() => setIsNewChatOpen(false)}
-                className="p-1 rounded-lg text-zinc-400 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-500" />
-              <input
-                type="text"
-                value={contactSearchQuery}
-                onChange={(e) => setContactSearchQuery(e.target.value)}
-                placeholder="Search by name or handle..."
-                className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none"
-              />
-            </div>
-
-            <div className="max-h-60 overflow-y-auto divide-y divide-zinc-800/60">
-              {filteredContacts.length === 0 ? (
-                <p className="text-xs text-zinc-500 text-center py-6">No matching creators found.</p>
-              ) : (
-                filteredContacts.map(contact => (
-                  <button
-                    key={contact.id}
-                    onClick={() => handleStartChatWithContact(contact)}
-                    className="w-full p-2.5 flex items-center gap-3 hover:bg-zinc-800/60 rounded-xl transition-all text-left cursor-pointer"
-                  >
-                    <img
-                      src={contact.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80'}
-                      alt={contact.name}
-                      referrerPolicy="no-referrer"
-                      className="w-9 h-9 rounded-full object-cover border border-zinc-700 shrink-0"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1">
-                        <span className="text-xs font-bold text-zinc-100 truncate">{contact.name}</span>
-                        {contact.isVerified && <ShieldCheck className="w-3.5 h-3.5 text-purple-400 shrink-0" />}
-                      </div>
-                      <p className="text-[10px] text-zinc-400 truncate">@{contact.handle}</p>
-                    </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-zinc-500" />
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
+  return <main className={`aces-messages w-full overflow-hidden bg-[#0c0b10] text-zinc-100 relative ${activeDmThreadId ? 'fixed inset-0 z-50 h-[100dvh] md:relative md:inset-auto md:z-auto md:h-[calc(100vh-5rem)] md:rounded-[22px] md:border md:border-white/[0.07] md:shadow-2xl' : 'h-[calc(100vh-6.5rem)] md:h-[calc(100vh-5rem)] rounded-[22px] border border-white/[0.07] shadow-2xl'}`}>
+    <div className="flex h-full min-w-0">
+      <aside className={`w-full md:w-[330px] lg:w-[370px] shrink-0 flex-col bg-[#100f15] md:border-r border-white/[0.07] ${activeDmThreadId ? 'hidden md:flex' : 'flex'}`}>
+        <header className="px-5 pt-5 pb-4 border-b border-white/[0.07]">
+          <div className="flex items-center justify-between mb-5"><div><p className="text-[10px] tracking-[0.2em] uppercase text-violet-300/75 font-semibold">Your space</p><h1 className="mt-1 text-[22px] font-semibold tracking-[-0.04em] text-white">Messages</h1></div><div className="flex items-center gap-1"><button onClick={() => setActiveTab('servers')} aria-label="Community servers" title="Community servers" className="w-10 h-10 grid place-items-center rounded-full text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors"><Users className="w-[18px] h-[18px]" /></button><button onClick={() => setIsNewChatOpen(true)} aria-label="New message" title="New message" className="w-10 h-10 grid place-items-center rounded-full bg-violet-500/15 text-violet-200 hover:bg-violet-500/25 transition-colors"><MessageSquarePlus className="w-[18px] h-[18px]" /></button></div></div>
+          <label className="relative block"><Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" /><input type="search" value={filterQuery} onChange={event => setFilterQuery(event.target.value)} placeholder="Search messages" aria-label="Search messages" className="w-full h-11 rounded-[14px] pl-10 pr-10 bg-[#191820] border border-white/[0.06] text-[13px] text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-400/40 focus:ring-2 focus:ring-violet-500/10 transition" />{filterQuery && <button onClick={() => setFilterQuery('')} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white"><X className="w-4 h-4" /></button>}</label>
+          <div className="flex items-center justify-between mt-4"><span className="text-[11px] text-zinc-500">INBOX</span><span className="text-[11px] text-zinc-500">{dmThreads.length} {dmThreads.length === 1 ? 'chat' : 'chats'}</span></div>
+        </header>
+        <div className="flex-1 overflow-y-auto overscroll-contain py-2">{filteredThreads.length === 0 ? <div className="px-7 py-14 text-center"><div className="mx-auto mb-4 w-12 h-12 rounded-2xl bg-violet-400/[0.09] border border-violet-300/[0.12] grid place-items-center text-violet-200"><MessageCircle className="w-5 h-5" /></div><p className="text-sm font-medium text-zinc-200">{filterQuery ? 'No matches found' : 'Your inbox is quiet'}</p><p className="mt-1.5 text-xs leading-5 text-zinc-500">{filterQuery ? 'Try a different name or keyword.' : 'Start a conversation with someone in your network.'}</p>{!filterQuery && <button onClick={() => setIsNewChatOpen(true)} className="mt-5 px-4 py-2 rounded-full bg-violet-500 text-white text-xs font-semibold hover:bg-violet-400 transition">Start a chat</button>}</div> : filteredThreads.map(thread => {
+          const selected = activeDmThreadId === thread.id; const person = thread.participant; const messages = directMessages[thread.id] || []; const latest = messages[messages.length - 1]; const preview = latest ? (latest.mediaUrl && !latest.content ? 'Sent a photo' : latest.content) : thread.lastMessage;
+          return <button key={thread.id} onClick={() => setActiveDmThreadId(thread.id)} className={`w-full px-4 py-3 flex items-center gap-3 text-left transition-colors relative ${selected ? 'bg-violet-400/[0.08]' : 'hover:bg-white/[0.035]'}`}><div className="relative shrink-0"><img src={person.avatar || FALLBACK_AVATAR} alt="" referrerPolicy="no-referrer" className="w-[50px] h-[50px] rounded-full object-cover ring-1 ring-white/[0.08]" />{person.status === 'online' && <span className="absolute right-0 bottom-0 w-3 h-3 rounded-full bg-emerald-400 border-[2px] border-[#100f15]" />}</div><div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><span className={`truncate text-[13px] ${selected ? 'font-semibold text-white' : 'font-medium text-zinc-200'}`}>{person.name}</span><span className="text-[10px] text-zinc-500 shrink-0">{latest?.timestamp || thread.lastMessageTime}</span></div><div className="flex items-center gap-1 mt-1">{latest?.senderId === currentUser?.id && <CheckCheck className="w-3.5 h-3.5 text-violet-300 shrink-0" />}<p className="truncate text-xs text-zinc-500 flex-1">{preview || `@${person.handle}`}</p>{thread.unreadCount > 0 && <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-violet-400 text-[#17131e] text-[10px] font-bold grid place-items-center">{thread.unreadCount}</span>}</div></div>{selected && <span className="absolute left-0 top-3 bottom-3 w-[2px] rounded-r bg-violet-300" />}</button>;
+        })}</div>
+        <div className="hidden md:flex items-center gap-2.5 px-5 py-3.5 border-t border-white/[0.06]"><img src={currentUser?.avatar || FALLBACK_AVATAR} alt="" referrerPolicy="no-referrer" className="w-8 h-8 rounded-full object-cover" /><div className="min-w-0"><p className="text-xs text-zinc-300 truncate">{currentUser?.name || 'Your account'}</p><p className="text-[10px] text-zinc-500 truncate">@{currentUser?.handle || 'profile'}</p></div></div>
+      </aside>
+      {activeThread ? <section className={`min-w-0 flex-1 flex-col bg-[#0c0b10] ${activeDmThreadId ? 'flex' : 'hidden md:flex'}`}>
+        <header className="h-[72px] shrink-0 px-3 sm:px-5 flex items-center justify-between border-b border-white/[0.07] bg-[#100f15]/90"><div className="flex items-center gap-3 min-w-0"><button onClick={() => setActiveDmThreadId(null)} aria-label="Back to inbox" className="md:hidden -ml-1 w-9 h-9 rounded-full grid place-items-center text-zinc-400 hover:text-white hover:bg-white/[0.06]"><ArrowLeft className="w-5 h-5" /></button><button onClick={openProfile} className="relative shrink-0" aria-label={`View ${activeThread.participant.name}'s profile`}><img src={activeThread.participant.avatar || FALLBACK_AVATAR} alt="" referrerPolicy="no-referrer" className="w-10 h-10 rounded-full object-cover ring-1 ring-white/10" />{activeThread.participant.status === 'online' && <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#100f15]" />}</button><button onClick={openProfile} className="text-left min-w-0"><span className="flex items-center gap-1.5"><span className="text-[13px] font-semibold text-white truncate">{activeThread.participant.name}</span>{activeThread.participant.isVerified && <ShieldCheck className="w-3.5 h-3.5 text-violet-300 shrink-0" />}</span><span className="block mt-0.5 text-[11px] text-zinc-500 truncate">@{activeThread.participant.handle} · {presenceLabel(activeThread.participant.status)}</span></button></div>
+          <div className="flex items-center gap-0.5 text-zinc-400 shrink-0"><button onClick={() => showToast('Voice calling is not available yet.', 'info')} title="Voice call" aria-label="Voice call" className="w-9 h-9 grid place-items-center rounded-full hover:bg-white/[0.06] hover:text-white transition"><Phone className="w-[17px] h-[17px]" /></button><button onClick={() => showToast('Video calling is not available yet.', 'info')} title="Video call" aria-label="Video call" className="w-9 h-9 grid place-items-center rounded-full hover:bg-white/[0.06] hover:text-white transition"><Video className="w-[18px] h-[18px]" /></button><button onClick={() => setIsChatSearchOpen(value => !value)} title="Search conversation" aria-label="Search conversation" className={`w-9 h-9 grid place-items-center rounded-full transition ${isChatSearchOpen ? 'bg-violet-400/10 text-violet-200' : 'hover:bg-white/[0.06] hover:text-white'}`}><Search className="w-[17px] h-[17px]" /></button><div className="relative"><button onClick={() => setIsThreadMenuOpen(value => !value)} title="Conversation options" aria-label="Conversation options" className="w-9 h-9 grid place-items-center rounded-full hover:bg-white/[0.06] hover:text-white transition"><MoreHorizontal className="w-5 h-5" /></button>{isThreadMenuOpen && <div className="absolute right-0 top-11 z-30 w-48 p-1 rounded-xl border border-white/[0.09] bg-[#191820] shadow-xl"><button onClick={toggleMute} className="w-full px-3 py-2.5 rounded-lg flex items-center gap-2 text-left text-xs text-zinc-300 hover:bg-white/[0.06]">{mutedThreads.has(activeThread.id) ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}{mutedThreads.has(activeThread.id) ? 'Unmute chat' : 'Mute chat'}</button><button onClick={() => { setIsThreadMenuOpen(false); openProfile(); }} className="w-full px-3 py-2.5 rounded-lg flex items-center gap-2 text-left text-xs text-zinc-300 hover:bg-white/[0.06]"><Info className="w-4 h-4" />View profile</button></div>}</div></div>
+        </header>
+        {isChatSearchOpen && <div className="px-4 py-2.5 border-b border-white/[0.06] bg-[#100f15] flex items-center gap-2"><div className="relative flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-500" /><input autoFocus value={chatSearchQuery} onChange={event => setChatSearchQuery(event.target.value)} placeholder="Search in this conversation" aria-label="Search in conversation" className="w-full h-9 rounded-xl pl-9 pr-3 bg-[#191820] border border-white/[0.06] text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-400/40" /></div><button onClick={() => { setChatSearchQuery(''); setIsChatSearchOpen(false); }} className="px-2 py-2 text-xs text-zinc-400 hover:text-white">Done</button></div>}
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-8 py-6"><div className="max-w-[760px] mx-auto min-h-full flex flex-col"><div className="text-center mb-8"><span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/[0.06] bg-white/[0.025] text-[10px] text-zinc-500"><LockKeyhole className="w-3 h-3 text-violet-300/80" />Your conversation on ACES</span></div>
+          {currentDms.length === 0 ? <div className="flex-1 flex flex-col justify-center max-w-lg w-full mx-auto pb-5"><div className="text-center mb-5"><img src={activeThread.participant.avatar || FALLBACK_AVATAR} alt="" referrerPolicy="no-referrer" className="w-[68px] h-[68px] mx-auto rounded-full object-cover ring-4 ring-white/[0.03]" /><h2 className="mt-3 text-base font-semibold text-zinc-100">Say hello to {activeThread.participant.name.split(' ')[0]}</h2><p className="mt-1 text-xs text-zinc-500">Start with a message, or choose a thoughtful opener.</p></div><div className="space-y-2">{ICEBREAKER_PROMPTS.map(prompt => <button key={prompt.id} onClick={() => sendDirectMessage(activeThread.id, prompt.text)} className="w-full px-4 py-3 rounded-2xl border border-white/[0.07] bg-[#131219] hover:bg-[#191722] hover:border-violet-300/20 text-left transition group"><span className="text-[10px] font-semibold tracking-wide text-violet-200/75">{prompt.category}</span><span className="block mt-1 text-xs leading-5 text-zinc-300 group-hover:text-white">{prompt.text}</span></button>)}</div></div> : <div className="flex-1 flex flex-col justify-end gap-4"><div className="text-center py-2"><span className="text-[10px] text-zinc-600">This is the beginning of your conversation</span></div>{filteredActiveDms.length === 0 && chatSearchQuery ? <div className="text-center py-8 text-xs text-zinc-500">No messages match “{chatSearchQuery}”.</div> : filteredActiveDms.map(message => {
+            const own = message.senderId === currentUser?.id;
+            return <div key={message.id} className={`flex ${own ? 'justify-end' : 'justify-start'} group`}><div className={`max-w-[84%] sm:max-w-[70%] ${own ? 'items-end' : 'items-start'} flex flex-col`}><div className={`px-4 py-2.5 rounded-[20px] text-[13px] leading-[1.55] shadow-sm ${own ? 'bg-[#7555b8] text-white rounded-br-[7px]' : 'bg-[#1b1a21] border border-white/[0.045] text-zinc-100 rounded-bl-[7px]'}`}>{message.content && <p className="whitespace-pre-line break-words">{message.content}</p>}{message.mediaUrl && <div className="mt-1.5 overflow-hidden rounded-xl"><img src={message.mediaUrl} alt="Attached" className="max-h-72 max-w-full object-cover" referrerPolicy="no-referrer" /></div>}<div className={`mt-1.5 flex items-center gap-1.5 text-[9px] ${own ? 'justify-end text-violet-100/70' : 'text-zinc-500'}`}><span>{message.timestamp}</span>{own && message.status && <CheckCheck className="w-3 h-3" />}</div></div>{message.reactions && message.reactions.length > 0 && <div className={`flex gap-1 mt-1 ${own ? 'justify-end' : ''}`}>{message.reactions.map(reaction => <button key={reaction.emoji} onClick={() => toggleDirectMessageReaction(activeThread.id, message.id, reaction.emoji)} aria-label={`React ${reaction.emoji}`} className="px-2 py-1 rounded-full border border-white/[0.08] bg-[#191820] text-[11px] hover:border-violet-300/30">{reaction.emoji} <span className="text-zinc-400">{reaction.count}</span></button>)}</div>}<div className={`hidden group-hover:flex gap-1 mt-1 ${own ? 'justify-end' : ''}`}>{quickReactions.map(emoji => <button key={emoji} onClick={() => toggleDirectMessageReaction(activeThread.id, message.id, emoji)} aria-label={`React ${emoji}`} className="w-7 h-7 rounded-full bg-[#191820] border border-white/[0.07] hover:bg-violet-500/20 text-xs">{emoji}</button>)}</div></div></div>;
+          })}<div ref={messagesEndRef} /></div>}
+        </div></div>
+        <footer className="shrink-0 px-3 sm:px-6 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] border-t border-white/[0.07] bg-[#100f15]"><form onSubmit={handleSendMessage} className="max-w-[800px] mx-auto flex items-end gap-2"><input type="file" ref={fileInputRef} onChange={handlePhotoUpload} accept="image/*" className="hidden" /><button type="button" onClick={() => fileInputRef.current?.click()} title="Attach a photo" aria-label="Attach a photo" className="w-10 h-10 shrink-0 grid place-items-center rounded-full text-zinc-400 hover:text-violet-200 hover:bg-white/[0.06] transition"><Image className="w-[19px] h-[19px]" /></button><div className="flex-1 min-w-0 flex items-end gap-2 pl-4 pr-2 py-1.5 rounded-[22px] bg-[#1a1921] border border-white/[0.07] focus-within:border-violet-300/30 transition"><textarea ref={composerRef} rows={1} value={messageInput} onChange={event => { setMessageInput(event.target.value); event.currentTarget.style.height = 'auto'; event.currentTarget.style.height = `${Math.min(event.currentTarget.scrollHeight, 120)}px`; }} onKeyDown={handleComposerKeyDown} placeholder="Write a message…" aria-label="Write a message" className="max-h-[120px] min-h-[36px] flex-1 resize-none py-2 bg-transparent text-[13px] leading-5 text-zinc-100 placeholder:text-zinc-500 focus:outline-none" /><button type="button" onClick={handleVoiceNote} disabled={isRecording} title="Send a voice note" aria-label="Send a voice note" className={`mb-0.5 w-8 h-8 grid place-items-center rounded-full transition ${isRecording ? 'text-rose-300 bg-rose-400/10 animate-pulse' : 'text-zinc-500 hover:text-violet-200'}`}><Mic className="w-[17px] h-[17px]" /></button></div><button type="submit" disabled={!messageInput.trim()} title="Send message" aria-label="Send message" className="w-10 h-10 shrink-0 grid place-items-center rounded-full bg-violet-500 text-white disabled:bg-white/[0.06] disabled:text-zinc-600 hover:bg-violet-400 transition"><Send className="w-[17px] h-[17px]" /></button></form><p className="hidden sm:block max-w-[800px] mx-auto mt-2 pl-14 text-[9px] text-zinc-600">Enter to send · Shift + Enter for a new line</p></footer>
+      </section> : <section className="hidden md:flex flex-1 flex-col items-center justify-center px-8 bg-[#0c0b10] text-center"><div className="w-[72px] h-[72px] rounded-[24px] border border-violet-300/[0.13] bg-violet-400/[0.07] grid place-items-center text-violet-200"><MessageCircle className="w-8 h-8" /></div><h2 className="mt-5 text-lg font-semibold tracking-tight text-white">Your conversations, together</h2><p className="mt-2 max-w-sm text-sm leading-6 text-zinc-500">Choose a chat from your inbox, or start a new conversation with someone in your network.</p><button onClick={() => setIsNewChatOpen(true)} className="mt-6 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-violet-500 hover:bg-violet-400 text-white text-xs font-semibold transition"><MessageSquarePlus className="w-4 h-4" />New message</button></section>}
     </div>
-  );
+    {isNewChatOpen && <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget) setIsNewChatOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="new-chat-title" className="w-full max-w-md rounded-[24px] border border-white/[0.09] bg-[#14131a] shadow-2xl overflow-hidden"><header className="px-5 py-4 flex items-center justify-between border-b border-white/[0.07]"><div><p className="text-[10px] uppercase tracking-[0.18em] text-violet-200/70">Make a connection</p><h2 id="new-chat-title" className="mt-1 text-base font-semibold text-white">New message</h2></div><button onClick={() => setIsNewChatOpen(false)} aria-label="Close" className="w-9 h-9 grid place-items-center rounded-full text-zinc-400 hover:bg-white/[0.06] hover:text-white"><X className="w-4 h-4" /></button></header><div className="p-4"><label className="relative block"><Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" /><input autoFocus value={contactSearchQuery} onChange={event => setContactSearchQuery(event.target.value)} placeholder="Search people by name or handle" aria-label="Search people" className="w-full h-11 pl-10 pr-3 rounded-[14px] bg-[#1c1b23] border border-white/[0.06] text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-300/40" /></label></div><div className="max-h-[min(55vh,420px)] overflow-y-auto px-2 pb-2">{filteredContacts.length === 0 ? <p className="px-4 py-10 text-center text-xs text-zinc-500">No people match that search.</p> : filteredContacts.map(contact => <button key={contact.id} onClick={() => handleStartChat(contact)} className="w-full px-3 py-3 flex items-center gap-3 rounded-[14px] text-left hover:bg-white/[0.045] transition"><div className="relative"><img src={contact.avatar || FALLBACK_AVATAR} alt="" referrerPolicy="no-referrer" className="w-11 h-11 rounded-full object-cover" />{contact.status === 'online' && <span className="absolute right-0 bottom-0 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#14131a]" />}</div><div className="flex-1 min-w-0"><span className="flex items-center gap-1.5 text-[13px] font-medium text-zinc-100 truncate">{contact.name}{contact.isVerified && <ShieldCheck className="w-3.5 h-3.5 text-violet-300" />}</span><span className="block mt-0.5 text-[11px] text-zinc-500 truncate">@{contact.handle}</span></div><ArrowRight className="w-4 h-4 text-zinc-600" /></button>)}</div></section></div>}
+  </main>;
 };
