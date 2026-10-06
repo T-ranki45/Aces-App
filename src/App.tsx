@@ -78,8 +78,6 @@ const MainLayout: React.FC = () => {
       <PostComposerModal />
       <ProfileSwitcherModal />
       <InstallAppModal />
-      <ProfileSwitcherModal />
-      <InstallAppModal />
       <ToastContainer />
     </div>
   );
