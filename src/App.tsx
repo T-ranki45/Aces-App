@@ -70,8 +70,8 @@ const MainLayout: React.FC = () => {
 
       </div>
 
-      {/* Mobile Bottom Navigation - Automatically hidden when isChatActive */}
-      {!isChatActive && <MobileNav />}
+      {/* MobileNav hides the tab bar while a conversation is open but keeps the draggable create-post button available. */}
+      <MobileNav />
 
       {/* Overlays & Modals */}
       <StoryModal />
