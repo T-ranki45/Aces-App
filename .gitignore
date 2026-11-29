@@ -6,3 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Android local configuration and generated output
+local.properties
+.gradle/
+**/build/
