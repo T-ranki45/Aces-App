@@ -260,3 +260,30 @@ Definition of done: web client still builds; Android assembles; RLS tests prove 
 5. Add a CI job that builds the web app and Android app independently.
 
 No existing web application files are modified by this architecture proposal.
+
+
+## 11. Implementation update — 2026-11-29
+
+The separate Supabase project has now been created and is healthy:
+
+- Project: `Aces-Network`
+- Project ref: `qtyurhbgakpgykhythds`
+- Region: `eu-west-1`
+- Project URL: `https://qtyurhbgakpgykhythds.supabase.co`
+
+The initial development schema is live. It contains 23 public tables covering profiles, follows, posts, media metadata, likes, comments, bookmarks, polls, stories, servers, channels, channel messages, direct-message threads/participants/messages, reactions, notifications and device tokens. RLS is enabled on all 23 tables. The schema includes profile bootstrap and server-owner membership triggers, private membership-check helpers, private Storage buckets, explicit authenticated Data API grants, and ownership/participant-scoped policies.
+
+The Supabase security advisor returned no security lints after the initial policy pass. Performance advisor output still includes unused-index notices because the development tables are empty; index usefulness should be reviewed after realistic query patterns and test data exist.
+
+Important implementation boundaries:
+
+- No Firebase data has been copied or modified.
+- The existing React web client still uses Firebase.
+- No production cutover or dual-write has been enabled.
+- Direct-message thread creation is intentionally not exposed to clients yet; it needs a reviewed server-side operation before messaging can be enabled.
+- Storage buckets are private and currently restrict object access to the owner's folder. Shared media delivery needs a verified signed-URL/access design.
+- Supabase migration history is not yet populated; the live bootstrap was applied directly and must be captured as a reproducible baseline before further production-oriented schema work.
+- The Android client now has pinned Supabase Kotlin SDK dependencies, a client provider and an email-auth repository boundary. The authentication screens/session lifecycle are not yet connected.
+- The Android project has not been compiled in this environment. The Gradle wrapper is still absent, so Android Studio/CI validation remains required.
+
+The Supabase project is a separate resource. The existing `Ace_Edu` project has not been used or modified.
