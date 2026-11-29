@@ -1,7 +1,7 @@
 package com.acesnetwork.data.repository
 
 import io.github.jan.supabase.SupabaseClient
-import io.github.jan.supabase.gotrue.providers.builtin.Email
+import io.github.jan.supabase.auth.providers.builtin.Email
 
 /**
  * Authentication boundary for the native client.
@@ -11,20 +11,20 @@ class SupabaseAuthRepository(
     private val supabase: SupabaseClient
 ) {
     suspend fun signIn(email: String, password: String) {
-        supabase.gotrue.loginWith(Email) {
+        supabase.auth.signInWith(Email) {
             this.email = email.trim()
             this.password = password
         }
     }
 
     suspend fun signUp(email: String, password: String) {
-        supabase.gotrue.signUpWith(Email) {
+        supabase.auth.signUpWith(Email) {
             this.email = email.trim()
             this.password = password
         }
     }
 
     suspend fun signOut() {
-        supabase.gotrue.logout()
+        supabase.auth.signOut()
     }
 }
