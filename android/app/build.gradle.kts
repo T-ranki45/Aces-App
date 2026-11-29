@@ -16,7 +16,7 @@ fun localConfig(name: String): String = localProperties.getProperty(name, "")
 
 android {
     namespace = "com.acesnetwork"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.acesnetwork"
         minSdk = 26
@@ -46,6 +46,16 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
+}
+
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        when {
+            requested.group == "androidx.lifecycle" -> useVersion("2.8.7")
+            requested.group == "androidx.browser" -> useVersion("1.9.0")
+            requested.group == "co.touchlab" && requested.name.startsWith("kermit-") -> useVersion("2.1.0")
+        }
+    }
 }
 
 dependencies {
