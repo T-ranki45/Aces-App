@@ -10,7 +10,9 @@ Native Android companion for the existing Aces Network web application. The proj
 - App-wide Supabase client provider using local build configuration
 - Email sign-in and account creation UI connected to a repository boundary
 - Existing Supabase session is checked on app launch
-- Feed and other community screens are still local preview/placeholders; live data repositories are next
+- Authenticated Home feed now reads the latest public/following posts and profile names from Supabase.
+- Text post composer publishes to the `posts` table under the signed-in user using the database RLS policy.
+- Servers, Explore, Messages and Profile are still placeholders; likes, comments, media and realtime feed updates are next
 
 ## Open in Android Studio
 
