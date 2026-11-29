@@ -32,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.acesnetwork.core.network.SupabaseClientProvider
 import com.acesnetwork.data.repository.SupabaseAuthRepository
+import com.acesnetwork.data.repository.FeedRepository
+import com.acesnetwork.feature.feed.FeedScreen
 import com.acesnetwork.feature.auth.AuthScreen
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,7 +74,7 @@ private fun AcesNetworkApp() {
                 )
             } else Column(Modifier.fillMaxSize()) {
                 when (selectedTab) {
-                    0 -> HomeScreen()
+                    0 -> if (supabaseClient != null && isAuthenticated) FeedScreen(remember(supabaseClient) { FeedRepository(supabaseClient) }) else HomeScreen()
                     else -> PlaceholderScreen(tabs[selectedTab])
                 }
                 NavigationBar(containerColor = Panel, contentColor = Color.White) {
