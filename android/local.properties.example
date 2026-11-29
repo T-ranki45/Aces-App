@@ -1,0 +1,3 @@
+# Copy these values into android/local.properties (never commit that file).
+SUPABASE_URL=https://qtyurhbgakpgykhythds.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_WITH_YOUR_PROJECT_KEY
