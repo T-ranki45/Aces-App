@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import io.github.jan.supabase.auth.auth
 import com.acesnetwork.core.network.SupabaseClientProvider
 import com.acesnetwork.data.repository.SupabaseAuthRepository
 import com.acesnetwork.data.repository.FeedRepository
@@ -59,7 +60,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AcesNetworkApp() {
     val supabaseClient = remember { SupabaseClientProvider.createClient() }
-    var isAuthenticated by remember { mutableStateOf(supabaseClient?.gotrue?.currentSessionOrNull() != null) }
+    var isAuthenticated by remember { mutableStateOf(supabaseClient?.auth?.currentSessionOrNull() != null) }
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Home", "Servers", "Explore", "Messages", "Profile")
     MaterialTheme(colorScheme = darkColorScheme(
