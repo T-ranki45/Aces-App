@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AcesNetworkApp() {
     val supabaseClient = remember { SupabaseClientProvider.createClient() }
-    var isAuthenticated by remember { mutableStateOf(false) }
+    var isAuthenticated by remember { mutableStateOf(supabaseClient?.gotrue?.currentSessionOrNull() != null) }
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Home", "Servers", "Explore", "Messages", "Profile")
     MaterialTheme(colorScheme = darkColorScheme(
