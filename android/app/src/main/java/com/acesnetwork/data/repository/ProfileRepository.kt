@@ -1,0 +1,40 @@
+package com.acesnetwork.data.repository
+
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class AccountProfile(
+    val id: String,
+    val username: String? = null,
+    @SerialName("display_name") val displayName: String = "",
+    val bio: String = "",
+    @SerialName("avatar_path") val avatarPath: String? = null
+)
+
+class ProfileRepository(private val supabase: SupabaseClient) {
+    suspend fun load(userId: String): AccountProfile {
+        return supabase.from("profiles").select {
+            filter { eq("id", userId) }
+            limit(1)
+        }.decodeList<AccountProfile>().firstOrNull()
+            ?: error("Your profile is not ready yet. Please try again later.")
+    }
+
+    suspend fun update(userId: String, displayName: String, username: String, bio: String) {
+        require(displayName.isNotBlank()) { "Display name cannot be empty." }
+        require(username.isBlank() || username.matches(Regex("^[A-Za-z0-9_]{3,24}$"))) {
+            "Username must be 3–24 characters and use only letters, numbers or underscores."
+        }
+        supabase.from("profiles").update({
+            set("display_name", displayName.trim())
+            set("username", username.trim().ifBlank { null })
+            set("bio", bio.trim())
+        }) {
+            filter { eq("id", userId) }
+        }
+    }
+}
