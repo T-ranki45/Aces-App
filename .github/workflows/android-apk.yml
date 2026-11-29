@@ -30,9 +30,18 @@ jobs:
         with:
           gradle-version: "8.13"
 
+      # The SDK reads android/local.properties at build time. CI runners do not
+      # have the developer's ignored local file, so seed it from the safe example.
+      - name: Configure Supabase client
+        working-directory: android
+        run: cp local.properties.example local.properties
+
       - name: Build debug APK
         working-directory: android
         run: gradle --no-daemon :app:assembleDebug
+
+      - name: Verify APK output
+        run: test -s android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
