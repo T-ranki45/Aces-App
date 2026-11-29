@@ -1,7 +1,6 @@
 package com.acesnetwork.data.repository
 
 import io.github.jan.supabase.SupabaseClient
-import io.github.jan.supabase.gotrue.currentUserOrNull
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.Serializable
@@ -66,7 +65,7 @@ class FeedRepository(private val supabase: SupabaseClient) {
     }
 
     suspend fun createPost(body: String) {
-        val userId = supabase.gotrue.currentUserOrNull()?.id
+        val userId = supabase.gotrue.currentSessionOrNull()?.user?.id
             ?: error("Your session has expired. Please sign in again.")
         require(body.isNotBlank()) { "Write something before publishing." }
         supabase.from("posts").insert(
