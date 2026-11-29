@@ -36,6 +36,10 @@ import com.acesnetwork.data.repository.SupabaseAuthRepository
 import com.acesnetwork.data.repository.FeedRepository
 import com.acesnetwork.feature.feed.FeedScreen
 import com.acesnetwork.feature.auth.AuthScreen
+import com.acesnetwork.data.repository.ProfileRepository
+import com.acesnetwork.feature.profile.ProfileScreen
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +66,8 @@ private fun AcesNetworkApp() {
     val supabaseClient = remember { SupabaseClientProvider.createClient() }
     var isAuthenticated by remember { mutableStateOf(supabaseClient?.auth?.currentSessionOrNull() != null) }
     var selectedTab by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    val session = supabaseClient?.auth?.currentSessionOrNull()
     val tabs = listOf("Home", "Servers", "Explore", "Messages", "Profile")
     MaterialTheme(colorScheme = darkColorScheme(
         background = Ink, surface = Panel, primary = Accent,
@@ -76,6 +82,22 @@ private fun AcesNetworkApp() {
             } else Column(Modifier.fillMaxSize()) {
                 when (selectedTab) {
                     0 -> if (supabaseClient != null && isAuthenticated) FeedScreen(remember(supabaseClient) { FeedRepository(supabaseClient) }) else HomeScreen()
+                    4 -> if (supabaseClient != null && isAuthenticated && session?.user?.id != null) {
+                        ProfileScreen(
+                            repository = remember(supabaseClient) { ProfileRepository(supabaseClient) },
+                            userId = session.user!!.id,
+                            email = session.user?.email.orEmpty(),
+                            onSignOut = {
+                                scope.launch {
+                                    try {
+                                        supabaseClient.auth.signOut()
+                                        isAuthenticated = false
+                                        selectedTab = 0
+                                    } catch (_: Exception) { }
+                                }
+                            }
+                        )
+                    } else PlaceholderScreen("Profile")
                     else -> PlaceholderScreen(tabs[selectedTab])
                 }
                 NavigationBar(containerColor = Panel, contentColor = Color.White) {
