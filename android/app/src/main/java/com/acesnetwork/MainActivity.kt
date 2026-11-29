@@ -27,8 +27,12 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.acesnetwork.core.network.SupabaseClientProvider
+import com.acesnetwork.data.repository.SupabaseAuthRepository
+import com.acesnetwork.feature.auth.AuthScreen
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +56,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun AcesNetworkApp() {
+    val supabaseClient = remember { SupabaseClientProvider.createClient() }
+    var isAuthenticated by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Home", "Servers", "Explore", "Messages", "Profile")
     MaterialTheme(colorScheme = darkColorScheme(
@@ -59,7 +65,12 @@ private fun AcesNetworkApp() {
         secondary = SoftBlue, onBackground = Color.White, onSurface = Color.White
     )) {
         Surface(Modifier.fillMaxSize(), color = Ink) {
-            Column(Modifier.fillMaxSize()) {
+            if (supabaseClient != null && !isAuthenticated) {
+                AuthScreen(
+                    repository = remember(supabaseClient) { SupabaseAuthRepository(supabaseClient) },
+                    onAuthenticated = { isAuthenticated = true }
+                )
+            } else Column(Modifier.fillMaxSize()) {
                 when (selectedTab) {
                     0 -> HomeScreen()
                     else -> PlaceholderScreen(tabs[selectedTab])
