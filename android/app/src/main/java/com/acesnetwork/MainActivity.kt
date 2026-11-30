@@ -163,6 +163,32 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                     onAuthenticated = { isAuthenticated = true }
                 )
             } else Column(Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .background(Panel)
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.size(34.dp).clip(RoundedCornerShape(13.dp))
+                            .background(Accent.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("♠", color = Color(0xFFE9D5FF), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("  ACES", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    Surface(color = Color.White.copy(alpha = 0.04f), shape = RoundedCornerShape(30.dp),
+                        modifier = Modifier.padding(start = 9.dp)) {
+                        Text("COMMUNITY", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text("⌕", color = Muted, fontSize = 24.sp, modifier = Modifier.padding(horizontal = 8.dp))
+                    Box(Modifier.size(32.dp).clip(CircleShape).background(Accent.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center) {
+                        Text("A", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
                 when (selectedTab) {
                     0 -> if (supabaseClient != null && isAuthenticated) FeedScreen(remember(supabaseClient) { FeedRepository(supabaseClient) }) else HomeScreen()
                     3 -> if (supabaseClient != null && isAuthenticated && session?.user?.id != null) {
@@ -195,8 +221,11 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                             selected = selectedTab == index,
                             onClick = { selectedTab = index },
                             icon = {
-                                Box(Modifier.size(7.dp).clip(CircleShape)
-                                    .background(if (selectedTab == index) Accent else Muted))
+                                val glyphs = listOf("⌂", "⌗", "⌕", "✉", "◉")
+                                Text(glyphs[index],
+                                    color = if (selectedTab == index) Color(0xFFD8B4FE) else Muted,
+                                    fontSize = 19.sp,
+                                    fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal)
                             },
                             label = { Text(label, fontSize = 10.sp) }
                         )
