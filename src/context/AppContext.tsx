@@ -815,35 +815,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateCurrentUserProfile = async (updates: Partial<User>) => {
     if (!currentUser.id) return;
-    setUsers(prev => prev.map(u => u.id === currentUser.id ? { ...u, ...updates } : u));
-    
-    try {
-      const docRef = doc(db, 'users', currentUser.id);
-      await setDoc(docRef, updates, { merge: true });
-    } catch (err) {
-      console.warn('Firestore profile update notice:', err);
+    const client = requireSupabase();
+    const profileUpdates: Record<string, string | null> = {};
+    if (typeof updates.name === 'string') profileUpdates.display_name = updates.name.trim();
+    if (typeof updates.bio === 'string') profileUpdates.bio = updates.bio.trim();
+    if (typeof updates.avatar === 'string') profileUpdates.avatar_path = updates.avatar || null;
+    if (typeof updates.banner === 'string') profileUpdates.banner_path = updates.banner || null;
+
+    if (typeof updates.handle === 'string') {
+      const { error } = await client.rpc('set_my_username', {
+        p_username: normalizeHandle(updates.handle)
+      });
+      if (error) throw error;
+    }
+    if (Object.keys(profileUpdates).length) {
+      const { error } = await client.from('profiles').update(profileUpdates).eq('id', currentUser.id);
+      if (error) throw error;
     }
 
-    // Auto-switch home server when community preference changes
-    if (updates.preference) {
-      if (updates.preference === 'Gaming') {
-        setActiveServerId('srv_gaming');
-        setActiveChannelId('ch_gaming_general');
-      } else if (updates.preference === 'Developers') {
-        setActiveServerId('srv_dev');
-        setActiveChannelId('ch_dev_code');
-      } else if (updates.preference === 'Crypto') {
-        setActiveServerId('srv_crypto');
-        setActiveChannelId('ch_crypto_signals');
-      } else if (updates.preference === 'Novels & Study') {
-        setActiveServerId('srv_reading');
-        setActiveChannelId('ch_reading_general');
-      } else if (updates.preference === 'Latest News') {
-        setActiveServerId('srv_news');
-        setActiveChannelId('ch_news_headlines');
-      }
+    setUsers(prev => prev.map(user => user.id === currentUser.id ? { ...user, ...updates } : user));
+    if (updates.preference === 'Gaming') {
+      setActiveServerId('srv_gaming'); setActiveChannelId('ch_gaming_general');
+    } else if (updates.preference === 'Developers') {
+      setActiveServerId('srv_dev'); setActiveChannelId('ch_dev_code');
+    } else if (updates.preference === 'Crypto') {
+      setActiveServerId('srv_crypto'); setActiveChannelId('ch_crypto_signals');
+    } else if (updates.preference === 'Novels & Study') {
+      setActiveServerId('srv_reading'); setActiveChannelId('ch_reading_general');
+    } else if (updates.preference === 'Latest News') {
+      setActiveServerId('srv_news'); setActiveChannelId('ch_news_headlines');
     }
-
     showToast('Profile updated!', 'success');
   };
 
