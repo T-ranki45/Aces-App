@@ -13,6 +13,7 @@ val localProperties = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 fun localConfig(name: String): String = localProperties.getProperty(name, "")
+fun buildConfig(name: String, property: String): String = System.getenv(name)?.takeIf { it.isNotBlank() } ?: localConfig(property)
 
 android {
     namespace = "com.acesnetwork"
@@ -21,17 +22,29 @@ android {
         applicationId = "com.acesnetwork"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = (System.getenv("ANDROID_VERSION_CODE")?.toIntOrNull() ?: 1)
+        versionName = System.getenv("ANDROID_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
         buildConfigField("String", "SUPABASE_URL", "\"" + localConfig("SUPABASE_URL") + "\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"" + localConfig("SUPABASE_PUBLISHABLE_KEY") + "\"")
     }
+    signingConfigs {
+        create("release") {
+            val storePath = buildConfig("ANDROID_KEYSTORE_PATH", "KEYSTORE_FILE")
+            if (storePath.isNotBlank()) {
+                storeFile = file(storePath)
+                storePassword = buildConfig("ANDROID_KEYSTORE_PASSWORD", "KEYSTORE_PASSWORD")
+                keyAlias = buildConfig("ANDROID_KEY_ALIAS", "KEY_ALIAS")
+                keyPassword = buildConfig("ANDROID_KEY_PASSWORD", "KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug" }
         release {
             isMinifyEnabled = true
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
