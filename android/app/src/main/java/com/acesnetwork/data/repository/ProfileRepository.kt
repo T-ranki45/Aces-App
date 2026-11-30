@@ -2,9 +2,12 @@ package com.acesnetwork.data.repository
 
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
-import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.rpc
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+
+@Serializable
+data class SetUsernameParams(val p_username: String)
 
 @Serializable
 data class AccountProfile(
@@ -26,12 +29,12 @@ class ProfileRepository(private val supabase: SupabaseClient) {
 
     suspend fun update(userId: String, displayName: String, username: String, bio: String) {
         require(displayName.isNotBlank()) { "Display name cannot be empty." }
-        require(username.isBlank() || username.matches(Regex("^[A-Za-z0-9_]{3,24}$"))) {
+        require(username.matches(Regex("^[A-Za-z0-9_]{3,24}$"))) {
             "Username must be 3–24 characters and use only letters, numbers or underscores."
         }
+        supabase.postgrest.rpc("set_my_username", SetUsernameParams(username.trim().lowercase()))
         supabase.from("profiles").update({
             set("display_name", displayName.trim())
-            set("username", username.trim().ifBlank { null })
             set("bio", bio.trim())
         }) {
             filter { eq("id", userId) }
