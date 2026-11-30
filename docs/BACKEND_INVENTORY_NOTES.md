@@ -74,9 +74,11 @@ All inspected public tables have RLS enabled. This alone does not prove policies
 
 Four private Storage buckets exist: `aces-avatars`, `aces-post-media`, `aces-story-media`, and `aces-dm-media`. They are configured as private. Current object policies restrict access to a user's own UID folder. This is safe as a starting point but means shared/public media delivery requires a deliberate signed-URL or policy design; do not assume stored paths are public URLs.
 
-### RLS review item
+### RLS review item — fixed
 
-The current `poll_votes_insert_self` policy contains a condition equivalent to `o.poll_id = o.poll_id`, which is tautologically true for non-null rows and does not prove that the chosen option belongs to the supplied poll ID. Before shipping poll voting, correct this policy to correlate the option's `poll_id` with the inserted vote's `poll_id`, and test it using two users and mismatched poll/option IDs.
+The original `poll_votes_insert_self` policy contained a tautological comparison equivalent to `o.poll_id = o.poll_id`, so it did not prove that the selected option belonged to the poll ID in the vote row. This was corrected in Supabase migration `20261130085359` (`fix_poll_vote_option_integrity`). The policy now requires `option_row.id = poll_votes.option_id` and `option_row.poll_id = poll_votes.poll_id`, in addition to `user_id = auth.uid()`. The exact migration is committed at `supabase/migrations/20261130000000_fix_poll_vote_option_integrity.sql`.
+
+Still required before launch: test the policy using two authenticated users and deliberately mismatched poll/option IDs.
 
 ## Security advisor
 
