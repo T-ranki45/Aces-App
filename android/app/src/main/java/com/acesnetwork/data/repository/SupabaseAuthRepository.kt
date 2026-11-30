@@ -25,6 +25,10 @@ class SupabaseAuthRepository(
         }
     }
 
+    suspend fun sendPasswordReset(email: String) {
+        supabase.auth.resetPasswordForEmail(email.trim())
+    }
+
     suspend fun signOut() {
         supabase.auth.signOut()
     }
