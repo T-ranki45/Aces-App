@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp, normalizeHandle } from '../context/AppContext';
-import { supabase } from '../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { 
   Sparkles, 
   ChevronLeft, 
@@ -519,17 +519,43 @@ export const AuthView: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-white flex flex-col justify-center items-center p-4 relative overflow-hidden font-sans">
+    <div className="aces-auth-root min-h-screen bg-[#09090b] text-white flex flex-col justify-center items-center p-4 sm:p-6 relative overflow-hidden font-sans">
       {/* Dynamic Glow Accents */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[350px] bg-purple-600/10 blur-[130px] rounded-full pointer-events-none" />
       <div className="absolute bottom-10 right-10 w-[450px] h-[300px] bg-indigo-900/15 blur-[120px] rounded-full pointer-events-none" />
 
+      {/* Split-screen authentication experience */}
+      <div className="aces-auth-layout relative z-10 w-full max-w-6xl grid grid-cols-1 lg:grid-cols-[1fr_0.92fr] gap-7 lg:gap-12 items-center">
+        <aside className="aces-auth-hero hidden lg:flex flex-col justify-between min-h-[680px] rounded-[2rem] border border-white/10 p-10 xl:p-12 relative overflow-hidden">
+          <div className="relative z-10">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-2xl shadow-xl">♠</div>
+              <div>
+                <p className="text-white font-black tracking-[0.18em] text-sm">ACES NETWORK</p>
+                <p className="text-[10px] text-white/45 tracking-[0.24em] uppercase">A place to belong and build</p>
+              </div>
+            </div>
+            <div className="mt-24 max-w-lg">
+              <p className="text-[11px] uppercase tracking-[0.28em] text-violet-200/80 font-bold mb-5">Your people. Your ideas. Your space.</p>
+              <h2 className="text-5xl xl:text-6xl font-black leading-[1.06] tracking-tight text-white">Make your<br/><span className="aces-auth-gradient-text">next move</span><br/>count.</h2>
+              <p className="mt-6 text-sm xl:text-base leading-7 text-white/60 max-w-md">A community for creators, gamers, readers and builders to connect, share what matters and grow together.</p>
+            </div>
+          </div>
+          <div className="relative z-10 grid grid-cols-3 gap-3">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4"><p className="text-xl font-black text-white">01</p><p className="mt-1 text-[10px] uppercase tracking-wider text-white/45">Connect</p></div>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4"><p className="text-xl font-black text-white">02</p><p className="mt-1 text-[10px] uppercase tracking-wider text-white/45">Create</p></div>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4"><p className="text-xl font-black text-white">03</p><p className="mt-1 text-[10px] uppercase tracking-wider text-white/45">Belong</p></div>
+          </div>
+          <div className="absolute -right-28 -top-24 w-96 h-96 rounded-full border border-violet-300/10" />
+          <div className="absolute -right-12 -top-10 w-64 h-64 rounded-full border border-fuchsia-300/10" />
+        </aside>
+        <section className="aces-auth-form-shell w-full max-w-xl mx-auto">
       {/* Main Container */}
       <motion.div 
         initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.3 }}
-        className="w-full max-w-md bg-zinc-900/90 border border-zinc-800 rounded-3xl p-6 sm:p-8 backdrop-blur-2xl shadow-2xl relative z-10 overflow-hidden"
+        className="w-full max-w-xl bg-zinc-900/80 border border-white/10 rounded-[1.75rem] p-6 sm:p-8 lg:p-9 backdrop-blur-2xl shadow-[0_30px_100px_-35px_rgba(0,0,0,0.9)] relative z-10 overflow-hidden"
       >
         {/* Top Header - Aces Network Logo Badge */}
         <div className="flex flex-col items-center text-center mb-6">
@@ -558,6 +584,16 @@ export const AuthView: React.FC = () => {
                 className="h-full bg-purple-500 transition-all duration-300 ease-out"
                 style={{ width: `${(signUpStep / 5) * 100}%` }}
               />
+            </div>
+          )}
+          {viewMode === 'signup' && (
+            <div className="grid grid-cols-5 gap-1.5 mt-3">
+              {['Profile', 'Birthday', 'Username', 'Security', 'Personalise'].map((label, index) => (
+                <div key={label} className="min-w-0 text-center">
+                  <div className={`h-1 rounded-full mb-1.5 transition-colors ${signUpStep >= index + 1 ? 'bg-purple-400' : 'bg-zinc-800'}`} />
+                  <span className={`block text-[9px] sm:text-[10px] truncate ${signUpStep === index + 1 ? 'text-purple-300 font-bold' : signUpStep > index + 1 ? 'text-zinc-400' : 'text-zinc-600'}`}>{label}</span>
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -1216,6 +1252,8 @@ export const AuthView: React.FC = () => {
           </motion.div>
         )}
       </motion.div>
+        </section>
+      </div>
     </div>
   );
 };
