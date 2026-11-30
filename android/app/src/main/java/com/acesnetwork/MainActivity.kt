@@ -1,6 +1,14 @@
 package com.acesnetwork
 
 import android.os.Bundle
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
+import android.provider.Settings
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -19,12 +27,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +44,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.github.jan.supabase.auth.auth
 import com.acesnetwork.core.network.SupabaseClientProvider
+import com.acesnetwork.core.update.AppUpdate
+import com.acesnetwork.core.update.AppUpdateManager
 import com.acesnetwork.data.repository.SupabaseAuthRepository
 import com.acesnetwork.data.repository.FeedRepository
 import com.acesnetwork.feature.feed.FeedScreen
@@ -57,18 +71,59 @@ private val Accent = Color(0xFF8B7CFF)
 private val SoftBlue = Color(0xFF55C7F5)
 
 class MainActivity : ComponentActivity() {
+    private var activeDownloadId: Long = -1L
+    private val updateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+            val completedId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+            if (completedId == activeDownloadId) installDownloadedUpdate(completedId)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { AcesNetworkApp() }
+        val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(updateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else {
+            @Suppress("DEPRECATION")
+            registerReceiver(updateReceiver, filter)
+        }
+        setContent { AcesNetworkApp(onDownloadUpdate = { update -> downloadUpdate(update) }) }
+    }
+
+    private fun downloadUpdate(update: AppUpdate) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
+        }
+        activeDownloadId = AppUpdateManager.download(this, update)
+    }
+
+    private fun installDownloadedUpdate(downloadId: Long) {
+        val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val apkUri = manager.getUriForDownloadedFile(downloadId) ?: return
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(apkUri, "application/vnd.android.package-archive")
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
+        }
+        runCatching { startActivity(intent) }
+    }
+
+    override fun onDestroy() {
+        runCatching { unregisterReceiver(updateReceiver) }
+        super.onDestroy()
     }
 }
 
 @Composable
-private fun AcesNetworkApp() {
+private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
     val supabaseClient = remember { SupabaseClientProvider.createClient() }
     var isAuthenticated by remember { mutableStateOf(supabaseClient?.auth?.currentSessionOrNull() != null) }
     var selectedTab by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+    var availableUpdate by remember { mutableStateOf<AppUpdate?>(null) }
+    var updateStatus by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { availableUpdate = runCatching { AppUpdateManager.findUpdate() }.getOrNull() }
     val session = supabaseClient?.auth?.currentSessionOrNull()
     val tabs = listOf("Home", "Servers", "Explore", "Messages", "Profile")
     MaterialTheme(colorScheme = darkColorScheme(
@@ -76,6 +131,32 @@ private fun AcesNetworkApp() {
         secondary = SoftBlue, onBackground = Color.White, onSurface = Color.White
     )) {
         Surface(Modifier.fillMaxSize(), color = Ink) {
+            availableUpdate?.let { update ->
+                AlertDialog(
+                    onDismissRequest = { availableUpdate = null },
+                    title = { Text("Aces Network update available") },
+                    text = {
+                        Column {
+                            Text("Version ${update.version} is ready to install.")
+                            if (update.releaseNotes.isNotBlank()) {
+                                Spacer(Modifier.height(8.dp))
+                                Text(update.releaseNotes, color = Muted, fontSize = 12.sp)
+                            }
+                            updateStatus?.let {
+                                Spacer(Modifier.height(8.dp))
+                                Text(it, color = SoftBlue, fontSize = 12.sp)
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Button(onClick = {
+                            updateStatus = "Allow installs from Aces Network if Android asks, then tap Download & install again."
+                            onDownloadUpdate(update)
+                        }) { Text("Download & install") }
+                    },
+                    dismissButton = { TextButton(onClick = { availableUpdate = null }) { Text("Later") } }
+                )
+            }
             if (supabaseClient != null && !isAuthenticated) {
                 AuthScreen(
                     repository = remember(supabaseClient) { SupabaseAuthRepository(supabaseClient) },
