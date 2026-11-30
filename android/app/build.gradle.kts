@@ -33,7 +33,7 @@ android {
         create("release") {
             val storePath = buildConfig("ANDROID_KEYSTORE_PATH", "KEYSTORE_FILE")
             if (storePath.isNotBlank()) {
-                storeFile = file(storePath)
+                storeFile = rootProject.file(storePath)
                 storePassword = buildConfig("ANDROID_KEYSTORE_PASSWORD", "KEYSTORE_PASSWORD")
                 keyAlias = buildConfig("ANDROID_KEY_ALIAS", "KEY_ALIAS")
                 keyPassword = buildConfig("ANDROID_KEY_PASSWORD", "KEY_PASSWORD")
