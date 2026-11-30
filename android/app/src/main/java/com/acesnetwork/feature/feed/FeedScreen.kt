@@ -193,7 +193,7 @@ fun FeedScreen(repository: FeedRepository) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Latest posts", color = AcesColors.TextPrimary, fontSize = 14.sp,
                         fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text("\${posts.size} \${if (posts.size == 1) "post" else "posts"}",
+                    Text("${posts.size} ${if (posts.size == 1) "post" else "posts"}",
                         color = AcesColors.TextMuted, fontSize = 10.sp)
                 }
                 Surface(color = Color(0xFF18151F), shape = RoundedCornerShape(30.dp)) {
