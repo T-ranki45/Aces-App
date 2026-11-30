@@ -123,7 +123,7 @@ export const AuthView: React.FC = () => {
   // Check username availability in Firestore with debounce
   useEffect(() => {
     const cleanHandle = normalizeHandle(username);
-    if (!cleanHandle || cleanHandle.length < 3) {
+    if (!supabase || !cleanHandle || cleanHandle.length < 3) {
       setIsUsernameAvailable(null);
       setIsCheckingUsername(false);
       return;
@@ -132,7 +132,7 @@ export const AuthView: React.FC = () => {
     setIsCheckingUsername(true);
     const timeout = setTimeout(async () => {
       try {
-        const { data, error } = await supabase!.from('profiles').select('id').eq('username', cleanHandle).maybeSingle();
+        const { data, error } = await supabase.from('profiles').select('id').eq('username', cleanHandle).maybeSingle();
         if (error) throw error;
         setIsUsernameAvailable(!data);
       } catch (err) {
