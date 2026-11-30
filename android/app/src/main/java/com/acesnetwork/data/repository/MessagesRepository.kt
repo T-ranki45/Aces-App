@@ -3,6 +3,7 @@ package com.acesnetwork.data.repository
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.rpc
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -26,11 +27,6 @@ private data class NewDirectMessage(
     @SerialName("thread_id") val threadId: String,
     @SerialName("sender_id") val senderId: String,
     val body: String
-)
-
-@Serializable
-private data class ParticipantReadReceipt(
-    @SerialName("last_read_at") val lastReadAt: String
 )
 
 data class DmContact(val id: String, val displayName: String, val username: String?)
@@ -63,7 +59,7 @@ class MessagesRepository(private val supabase: SupabaseClient) {
     suspend fun loadMessages(threadId: String): List<DirectMessageRecord> =
         supabase.from("direct_messages").select {
             filter { eq("thread_id", threadId) }
-            order("created_at")
+            order("created_at", Order.ASCENDING)
             limit(100)
         }.decodeList()
 
