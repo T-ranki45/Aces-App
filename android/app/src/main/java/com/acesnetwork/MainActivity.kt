@@ -38,6 +38,8 @@ import com.acesnetwork.feature.feed.FeedScreen
 import com.acesnetwork.feature.auth.AuthScreen
 import com.acesnetwork.data.repository.ProfileRepository
 import com.acesnetwork.feature.profile.ProfileScreen
+import com.acesnetwork.data.repository.MessagesRepository
+import com.acesnetwork.feature.messages.MessagesScreen
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
@@ -82,6 +84,12 @@ private fun AcesNetworkApp() {
             } else Column(Modifier.fillMaxSize()) {
                 when (selectedTab) {
                     0 -> if (supabaseClient != null && isAuthenticated) FeedScreen(remember(supabaseClient) { FeedRepository(supabaseClient) }) else HomeScreen()
+                    3 -> if (supabaseClient != null && isAuthenticated && session?.user?.id != null) {
+                        MessagesScreen(
+                            repository = remember(supabaseClient) { MessagesRepository(supabaseClient) },
+                            currentUserId = session.user!!.id
+                        )
+                    } else PlaceholderScreen("Messages")
                     4 -> if (supabaseClient != null && isAuthenticated && session?.user?.id != null) {
                         ProfileScreen(
                             repository = remember(supabaseClient) { ProfileRepository(supabaseClient) },
