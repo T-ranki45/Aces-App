@@ -63,3 +63,17 @@ Enable Supabase leaked-password protection in the Auth password security setting
 9. Run Supabase Security Advisor again after changes and retain evidence of successful tests.
 
 This document is an engineering review, not a claim that the application is production-secure.
+
+## Follow-up implementation — 30 November 2026
+
+The following hardening changes were applied to the connected Supabase project and committed as migrations:
+
+- Username mutation now runs through a narrow function in the non-exposed `private` schema. The exposed `public.set_my_username(text)` RPC is `SECURITY INVOKER`; it delegates to the private function. The case-insensitive unique index remains in place.
+- Direct-message creation now uses `public.create_or_get_dm_thread(uuid)`, a `SECURITY INVOKER` RPC delegating to a private, authenticated-only implementation. The implementation rejects unauthenticated calls, self-DMs, and unknown profile IDs; it serializes concurrent requests for the same pair and reuses an existing two-person thread.
+- DM read receipts can be updated only on the caller's own participant row, and only the `last_read_at` column is granted for authenticated updates. Participant identity columns remain non-updatable.
+
+Verification performed:
+- Authenticated role can execute the two public RPCs; anon cannot.
+- Authenticated role can update `dm_participants.last_read_at`, but cannot update `user_id`.
+- Security Advisor no longer reports an exposed SECURITY DEFINER function. The remaining warning is disabled leaked-password protection in Supabase Auth.
+- A real two-account DM creation/read-receipt integration test remains outstanding because the project currently has only one profile. Do not treat DM creation as fully end-to-end tested until a second test account is available.
