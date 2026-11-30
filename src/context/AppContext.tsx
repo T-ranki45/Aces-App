@@ -8,10 +8,9 @@ import {
   SEED_CHAT_MESSAGES, SEED_DM_THREADS, SEED_DIRECT_MESSAGES, SEED_TRENDING, SEED_FOLLOWS 
 } from '../data/seedData';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { supabase, requireSupabase } from '../lib/supabase';
 import { 
-  onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut,
-  createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  sendEmailVerification, sendPasswordResetEmail, updateProfile
+  signOut, updateProfile
 } from 'firebase/auth';
 import { 
   doc, getDoc, setDoc, onSnapshot, collection, deleteDoc, getDocs, runTransaction 
@@ -272,51 +271,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [follows]);
 
   useEffect(() => {
-    // Pure Firebase Auth Session Listener: Trust Firebase Auth session only
-    const unsubscribeAuth = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (firebaseUser) {
-        try {
-          // Check if provider is password and not email-verified
-          const isPasswordUser = firebaseUser.providerData.some(p => p.providerId === 'password');
-          if (isPasswordUser && !firebaseUser.emailVerified) {
-            setAuthPendingVerification(true);
-            setAuthPendingEmail(firebaseUser.email || '');
-            setIsAuthenticated(false);
-            setCurrentUserId(firebaseUser.uid);
-            setIsProfileSetupRequired(false);
-            setIsAuthLoading(false);
-            return;
-          }
-
-          // User is authenticated and verified (or OAuth)
-          const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
-          if (userDoc.exists() && !BOT_USER_IDS.has(firebaseUser.uid) && !isBotOrDemoEntity(firebaseUser.uid, userDoc.data()?.name, userDoc.data()?.handle)) {
-            setIsAuthenticated(true);
-            setCurrentUserId(firebaseUser.uid);
-            setAuthPendingVerification(false);
-            setIsProfileSetupRequired(false);
-          } else {
-            // User has Firebase Auth session, but missing Firestore profile
-            setIsAuthenticated(false);
-            setCurrentUserId(firebaseUser.uid);
-            setAuthPendingVerification(false);
-            setIsProfileSetupRequired(true);
-          }
-        } catch (err) {
-          console.error('Auth state resolution error:', err);
-          setIsAuthenticated(false);
-          setCurrentUserId('');
-        }
-      } else {
-        setIsAuthenticated(false);
-        setCurrentUserId('');
-        setAuthPendingVerification(false);
-        setIsProfileSetupRequired(false);
-      }
+    // Supabase is the single identity provider for web and Android.
+    const { data: { subscription: authSubscription } } = requireSupabase().auth.onAuthStateChange((_event, session) => {
+      const userId = session?.user?.id || '';
+      setCurrentUserId(userId);
+      setIsAuthenticated(Boolean(userId));
+      setAuthPendingVerification(false);
+      setAuthPendingEmail('');
+      setIsProfileSetupRequired(false);
       setIsAuthLoading(false);
     });
+    const unsubscribeAuth = () => authSubscription.unsubscribe();
 
-    // Real Firestore snapshot listener: purely reflects real database state, zero auto-seeding
+    // Load the shared Supabase profile for the authenticated identity.
+    const unsubscribeSharedProfile = () => {};
+        // Real Firestore snapshot listener: purely reflects real database state, zero auto-seeding
     const unsubscribeUsers = onSnapshot(collection(db, 'users'), (snapshot) => {
       const fetchedUsers: User[] = [];
       snapshot.forEach(docSnap => {
@@ -330,7 +299,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         fetchedUsers.push(u);
       });
-      setUsers(fetchedUsers);
+      if (!currentUserId) setUsers(fetchedUsers);
       
       // If currently active user was removed from Firestore, sign them out safely
       setCurrentUserId(prevId => {
@@ -471,6 +440,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       unsubscribeFollows();
     };
   }, []);
+
+  useEffect(() => {
+    if (!currentUserId) return;
+    let active = true;
+    const loadProfile = async () => {
+      try {
+        const client = requireSupabase();
+        const { data, error } = await client.from('profiles')
+          .select('id, username, display_name, bio, avatar_path, banner_path')
+          .eq('id', currentUserId)
+          .maybeSingle();
+        if (error) throw error;
+        if (!active || !data) return;
+        const sharedUser: User = {
+          id: data.id,
+          name: data.display_name || 'Aces Creator',
+          handle: data.username || '',
+          email: '',
+          isEmailVerified: true,
+          avatar: data.avatar_path || '',
+          banner: data.banner_path || '',
+          bio: data.bio || '',
+          isVip: false, isVerified: false, title: 'Aces Creator',
+          followersCount: 0, followingCount: 0, status: 'online',
+          statusMessage: 'Joined Aces Network', role: 'Creator', badges: ['Creator'],
+          preference: 'Gaming', preferenceEnabled: true
+        };
+        setUsers(previous => [sharedUser, ...previous.filter(user => user.id !== sharedUser.id)]);
+        setIsProfileSetupRequired(!data.username);
+      } catch (error) {
+        console.warn('Shared profile load notice:', error);
+      }
+    };
+    void loadProfile();
+    return () => { active = false; };
+  }, [currentUserId]);
 
   // Validated follows: strictly ensures both follower and following exist in rawUsers and aren't bots
   const validFollows = useMemo(() => {
@@ -638,316 +643,121 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Authentication & Signup with Firebase Auth
   const signUpWithEmail = async (email: string, password: string, profileData: Partial<User>) => {
-    const trimmedEmail = email.trim();
-    if (!trimmedEmail || !password) {
-      throw new Error('Please enter a valid email address and password.');
-    }
-    if (password.length < 8) {
-      throw new Error('Password must be at least 8 characters.');
-    }
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!trimmedEmail || !trimmedEmail.includes('@')) throw new Error('Enter a valid email address.');
+    if (password.length < 8) throw new Error('Password must be at least 8 characters.');
+    const normalizedHandle = normalizeHandle(profileData.handle || profileData.name || 'creator');
+    if (normalizedHandle.length < 3) throw new Error('Choose a username with at least 3 characters.');
 
-    const rawHandle = profileData.handle || profileData.name || 'creator';
-    const normalizedHandle = normalizeHandle(rawHandle);
-    if (!normalizedHandle) {
-      throw new Error('Please choose a valid username (letters, numbers, underscores).');
-    }
-
-    // Pre-check username availability
-    const usernameDocRef = doc(db, 'usernames', normalizedHandle);
-    const usernameSnap = await getDoc(usernameDocRef);
-    if (usernameSnap.exists()) {
-      throw new Error(`Username @${normalizedHandle} is already registered. Please choose a different handle.`);
-    }
-
-    // 1. Create real Firebase Auth account
-    const userCred = await createUserWithEmailAndPassword(auth, trimmedEmail, password);
-    const user = userCred.user;
-
-    // 2. Send real Firebase email verification
-    try {
-      await sendEmailVerification(user);
-    } catch (e) {
-      console.warn('Email verification send notice:', e);
-    }
-
-    // 3. Set display name if provided
-    const fullName = profileData.name?.trim() || 'Aces Creator';
-    try {
-      await updateProfile(user, { displayName: fullName });
-    } catch {}
-
-    // 4. Construct strictly UID-keyed profile
-    const newUser: User = {
-      id: user.uid,
-      name: fullName,
-      handle: normalizedHandle,
+    const client = requireSupabase();
+    const { data, error } = await client.auth.signUp({
       email: trimmedEmail,
-      isEmailVerified: false,
-      avatar: profileData.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80',
-      banner: profileData.banner || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1600&q=80',
-      bio: profileData.bio?.trim() || 'Building the future on Aces Network ✨',
-      isVip: false,
-      isVerified: false,
-      title: profileData.title?.trim() || 'Aces Creator',
-      location: profileData.location?.trim() || 'Global',
-      website: profileData.website?.trim() || '',
-      followersCount: 0,
-      followingCount: 0,
-      status: 'online',
-      statusMessage: 'Joined Aces Network ✨',
-      role: 'Creator',
-      badges: ['Creator'],
-      preference: profileData.preference || 'Gaming',
-      preferenceEnabled: profileData.preferenceEnabled ?? true
-    };
-
-    // 5. Transactionally reserve username and save users/{uid}
-    await runTransaction(db, async (transaction) => {
-      const uDoc = await transaction.get(usernameDocRef);
-      if (uDoc.exists() && uDoc.data()?.uid !== user.uid) {
-        throw new Error(`Username @${normalizedHandle} was claimed by someone else. Please pick another.`);
+      password,
+      options: {
+        data: { name: profileData.name?.trim() || 'Aces Creator' },
+        emailRedirectTo: window.location.origin
       }
-      transaction.set(usernameDocRef, {
-        uid: user.uid,
-        username: normalizedHandle,
-        createdAt: new Date().toISOString()
-      });
-      transaction.set(doc(db, 'users', user.uid), newUser);
     });
-
-    setUsers(prev => [newUser, ...prev.filter(u => u.id !== user.uid)]);
-    setCurrentUserId(user.uid);
-    setAuthPendingVerification(true);
-    setAuthPendingEmail(trimmedEmail);
-    setIsAuthenticated(false);
-
-    if (newUser.preference === 'Gaming') {
-      setActiveServerId('srv_gaming');
-      setActiveChannelId('ch_gaming_general');
-    } else if (newUser.preference === 'Developers') {
-      setActiveServerId('srv_dev');
-      setActiveChannelId('ch_dev_code');
-    } else if (newUser.preference === 'Crypto') {
-      setActiveServerId('srv_crypto');
-      setActiveChannelId('ch_crypto_signals');
-    } else if (newUser.preference === 'Latest News') {
-      setActiveServerId('srv_news');
-      setActiveChannelId('ch_news_headlines');
-    } else if (newUser.preference === 'Novels & Study') {
-      setActiveServerId('srv_reading');
-      setActiveChannelId('ch_reading_general');
+    if (error) throw error;
+    if (data.session && data.user) {
+      const { error: usernameError } = await client.rpc('set_my_username', { p_username: normalizedHandle });
+      if (usernameError) throw usernameError;
+      await client.from('profiles').update({
+        display_name: profileData.name?.trim() || 'Aces Creator',
+        bio: profileData.bio?.trim() || '',
+        avatar_path: profileData.avatar || null
+      }).eq('id', data.user.id);
+      setCurrentUserId(data.user.id);
+      setIsAuthenticated(true);
+      setIsProfileSetupRequired(false);
+      showToast('Your Aces account is ready. Welcome aboard!', 'success');
+    } else {
+      setAuthPendingVerification(true);
+      setAuthPendingEmail(trimmedEmail);
+      showToast('Check your inbox to confirm your email, then sign in.', 'info');
     }
-
-    showToast(`Verification email sent to ${trimmedEmail}! Please check your inbox.`, 'success');
   };
 
   const loginWithEmail = async (identifier: string, password: string) => {
-    const trimmed = identifier.trim();
-    if (!trimmed || !password) {
-      throw new Error('Please enter your email or username and password.');
-    }
-
-    let targetEmail = trimmed;
-    if (!trimmed.includes('@')) {
-      // Look up normalized handle in usernames collection
-      const normalized = normalizeHandle(trimmed);
-      const uDoc = await getDoc(doc(db, 'usernames', normalized));
-      if (!uDoc.exists()) {
-        throw new Error(`No account found for username @${trimmed}. Please sign up.`);
-      }
-      const uid = uDoc.data()?.uid;
-      const userDoc = await getDoc(doc(db, 'users', uid));
-      if (!userDoc.exists() || !userDoc.data()?.email) {
-        throw new Error(`No email address associated with @${trimmed}. Please log in using your email address.`);
-      }
-      targetEmail = userDoc.data().email;
-    }
-
-    const userCred = await signInWithEmailAndPassword(auth, targetEmail, password);
-    const user = userCred.user;
-
-    // Refresh email verification status
-    try {
-      await user.reload();
-    } catch {}
-
-    if (!user.emailVerified) {
-      setAuthPendingVerification(true);
-      setAuthPendingEmail(user.email || targetEmail);
-      setIsAuthenticated(false);
-      setCurrentUserId(user.uid);
-      showToast('Please verify your email address to access Aces Network.', 'info');
-      return;
-    }
-
-    // Verified user: check profile document users/{uid}
-    const profileSnap = await getDoc(doc(db, 'users', user.uid));
-    if (!profileSnap.exists()) {
-      setIsProfileSetupRequired(true);
-      setIsAuthenticated(false);
-      setCurrentUserId(user.uid);
-      showToast('Please finish setting up your creator profile.', 'info');
-      return;
-    }
-
-    const userData = profileSnap.data() as User;
-    setCurrentUserId(user.uid);
+    const email = identifier.trim().toLowerCase();
+    if (!email.includes('@')) throw new Error('Please sign in with the email address linked to your Aces account.');
+    const { data, error } = await requireSupabase().auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    if (!data.user) throw new Error('Sign-in could not be completed.');
+    setCurrentUserId(data.user.id);
     setIsAuthenticated(true);
     setAuthPendingVerification(false);
-    setIsProfileSetupRequired(false);
-    showToast(`Welcome back to Aces Network, ${userData.name}! ✨`, 'success');
+    setAuthPendingEmail('');
+    const { data: profile } = await requireSupabase().from('profiles')
+      .select('username').eq('id', data.user.id).maybeSingle();
+    setIsProfileSetupRequired(!profile?.username);
+    showToast('Welcome back to Aces Network!', 'success');
   };
 
   const loginWithGoogle = async () => {
-    const provider = new GoogleAuthProvider();
-    const result = await signInWithPopup(auth, provider);
-    const user = result.user;
-
-    const profileSnap = await getDoc(doc(db, 'users', user.uid));
-    if (profileSnap.exists()) {
-      const userData = profileSnap.data() as User;
-      setCurrentUserId(user.uid);
-      setIsAuthenticated(true);
-      setAuthPendingVerification(false);
-      setIsProfileSetupRequired(false);
-      showToast(`Welcome back, ${userData.name}! ✨`, 'success');
-    } else {
-      // Prompt user to pick unique username and hub preference for new profile
-      setCurrentUserId(user.uid);
-      setIsAuthenticated(false);
-      setIsProfileSetupRequired(true);
-      setAuthPendingVerification(false);
-      showToast('Welcome! Complete your profile to get started.', 'info');
-    }
+    const { error } = await requireSupabase().auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin }
+    });
+    if (error) throw error;
   };
 
   const checkEmailVerification = async (): Promise<boolean> => {
-    if (!auth.currentUser) return false;
-    try {
-      await auth.currentUser.reload();
-      if (auth.currentUser.emailVerified) {
-        try {
-          await setDoc(doc(db, 'users', auth.currentUser.uid), { isEmailVerified: true }, { merge: true });
-        } catch {}
-        setIsAuthenticated(true);
-        setAuthPendingVerification(false);
-        setCurrentUserId(auth.currentUser.uid);
-        showToast('Email verified successfully! Welcome to Aces Network!', 'success');
-        return true;
-      } else {
-        showToast('Email is not verified yet. Please click the link sent to your inbox and retry.', 'info');
-        return false;
-      }
-    } catch (err) {
-      console.error('Email verification check error:', err);
-      showToast('Could not verify email status. Please try again.', 'info');
-      return false;
+    const { data, error } = await requireSupabase().auth.getUser();
+    if (error || !data.user) return false;
+    const verified = Boolean(data.user.email_confirmed_at);
+    if (verified) {
+      setAuthPendingVerification(false);
+      setIsAuthenticated(true);
+      setCurrentUserId(data.user.id);
+      return true;
     }
+    showToast('Please open the confirmation link sent to your email first.', 'info');
+    return false;
   };
 
   const resendVerificationEmail = async () => {
-    if (!auth.currentUser) {
-      showToast('No active session to resend verification to.', 'info');
-      return;
-    }
-    try {
-      await sendEmailVerification(auth.currentUser);
-      showToast(`Fresh verification email sent to ${auth.currentUser.email}!`, 'success');
-    } catch (err: any) {
-      console.error('Error resending verification email:', err);
-      if (err?.code === 'auth/too-many-requests') {
-        showToast('Too many requests. Please wait a minute before retrying.', 'info');
-      } else {
-        showToast(err?.message || 'Could not send verification email.', 'info');
-      }
-    }
+    if (!authPendingEmail) throw new Error('Enter the email address you registered with.');
+    const { error } = await requireSupabase().auth.resend({
+      type: 'signup',
+      email: authPendingEmail
+    });
+    if (error) throw error;
+    showToast('A new confirmation email has been sent.', 'success');
   };
 
   const sendPasswordReset = async (identifier: string) => {
-    const trimmed = identifier.trim();
-    if (!trimmed) {
-      throw new Error('Please enter your email or username.');
-    }
-
-    let targetEmail = trimmed;
-    if (!trimmed.includes('@')) {
-      const normalized = normalizeHandle(trimmed);
-      const uDoc = await getDoc(doc(db, 'usernames', normalized));
-      if (!uDoc.exists()) {
-        throw new Error(`No account found with handle @${trimmed}.`);
-      }
-      const uid = uDoc.data()?.uid;
-      const userDoc = await getDoc(doc(db, 'users', uid));
-      if (!userDoc.exists() || !userDoc.data()?.email) {
-        throw new Error(`No email address associated with @${trimmed}.`);
-      }
-      targetEmail = userDoc.data().email;
-    }
-
-    await sendPasswordResetEmail(auth, targetEmail);
-    showToast(`Password reset link sent to ${targetEmail}. Please check your inbox and spam folders!`, 'success');
+    const email = identifier.trim().toLowerCase();
+    if (!email.includes('@')) throw new Error('Enter the email address linked to your Aces account.');
+    const { error } = await requireSupabase().auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin
+    });
+    if (error) throw error;
+    showToast('Password reset instructions have been sent if that account exists.', 'success');
   };
 
   const completeProfileSetup = async (profileData: Partial<User>) => {
-    if (!auth.currentUser) throw new Error('No active authenticated session.');
-    const user = auth.currentUser;
-    const rawHandle = profileData.handle || profileData.name || user.displayName || 'creator';
-    const normalizedHandle = normalizeHandle(rawHandle);
-    if (!normalizedHandle) {
-      throw new Error('Please choose a valid username (letters, numbers, underscores).');
-    }
-
-    const usernameDocRef = doc(db, 'usernames', normalizedHandle);
-    const fullName = profileData.name?.trim() || user.displayName || 'Aces Creator';
-
-    const newUser: User = {
-      id: user.uid,
-      name: fullName,
-      handle: normalizedHandle,
-      email: user.email || '',
-      isEmailVerified: user.emailVerified,
-      avatar: profileData.avatar || user.photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80',
-      banner: profileData.banner || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1600&q=80',
-      bio: profileData.bio?.trim() || 'Building the future on Aces Network ✨',
-      isVip: false,
-      isVerified: false,
-      title: profileData.title?.trim() || 'Aces Creator',
-      location: profileData.location?.trim() || 'Global',
-      website: profileData.website?.trim() || '',
-      followersCount: 0,
-      followingCount: 0,
-      status: 'online',
-      statusMessage: 'Joined Aces Network ✨',
-      role: 'Creator',
-      badges: ['Creator'],
-      preference: profileData.preference || 'Gaming',
-      preferenceEnabled: true
-    };
-
-    await runTransaction(db, async (transaction) => {
-      const uDoc = await transaction.get(usernameDocRef);
-      if (uDoc.exists() && uDoc.data()?.uid !== user.uid) {
-        throw new Error(`Username @${normalizedHandle} is already taken. Please choose another.`);
-      }
-      transaction.set(usernameDocRef, {
-        uid: user.uid,
-        username: normalizedHandle,
-        createdAt: new Date().toISOString()
-      });
-      transaction.set(doc(db, 'users', user.uid), newUser);
-    });
-
-    setUsers(prev => [newUser, ...prev.filter(u => u.id !== user.uid)]);
-    setCurrentUserId(user.uid);
-    setIsProfileSetupRequired(false);
+    const client = requireSupabase();
+    const { data: { user }, error: userError } = await client.auth.getUser();
+    if (userError || !user) throw new Error('Sign in again to finish setting up your profile.');
+    const handle = normalizeHandle(profileData.handle || profileData.name || 'creator');
+    if (handle.length < 3) throw new Error('Choose a username with at least 3 characters.');
+    const { error: usernameError } = await client.rpc('set_my_username', { p_username: handle });
+    if (usernameError) throw usernameError;
+    const { error: profileError } = await client.from('profiles').update({
+      display_name: profileData.name?.trim() || 'Aces Creator',
+      bio: profileData.bio?.trim() || '',
+      avatar_path: profileData.avatar || null
+    }).eq('id', user.id);
+    if (profileError) throw profileError;
+    setCurrentUserId(user.id);
     setIsAuthenticated(true);
-    showToast(`Profile created! Welcome to Aces Network, ${newUser.name}! ✨`, 'success');
+    setIsProfileSetupRequired(false);
+    showToast('Your Aces profile is ready!', 'success');
   };
 
   const cancelPendingAuth = async () => {
-    try {
-      await signOut(auth);
-    } catch {}
+    try { await requireSupabase().auth.signOut(); } catch {}
     setAuthPendingVerification(false);
     setAuthPendingEmail('');
     setIsProfileSetupRequired(false);
@@ -970,7 +780,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const logout = async () => {
     try {
-      await signOut(auth);
+      await requireSupabase().auth.signOut();
       setIsAuthenticated(false);
       setCurrentUserId('');
       setAuthPendingVerification(false);
