@@ -68,7 +68,7 @@ object AppUpdateManager {
             .setDescription("Downloading version ${update.version}")
             .setMimeType("application/vnd.android.package-archive")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, APK_FILE_NAME)
+            .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, APK_FILE_NAME)
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(false)
 
