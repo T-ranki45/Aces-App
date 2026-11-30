@@ -286,6 +286,29 @@ export const AuthView: React.FC = () => {
     }
   };
 
+  const handleGoogleLogin = async () => {
+    setIsSubmitting(true);
+    try {
+      await loginWithGoogle();
+    } catch (err: any) {
+      showToast(err?.message || 'Google sign-in is not configured yet. Please use email and password.', 'info');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setIsSubmitting(true);
+    try {
+      await resendVerificationEmail();
+      setResendTimer(45);
+    } catch (err: any) {
+      showToast(err?.message || 'Could not resend the verification email. Please try again.', 'info');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleForgotPasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!forgotIdentifier.trim()) {
@@ -400,11 +423,8 @@ export const AuthView: React.FC = () => {
 
             <button
               type="button"
-              disabled={resendTimer > 0}
-              onClick={() => {
-                resendVerificationEmail();
-                setResendTimer(45);
-              }}
+              disabled={resendTimer > 0 || isSubmitting}
+              onClick={handleResendVerification}
               className="w-full py-3 px-4 rounded-xl bg-zinc-800/80 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-700 text-xs font-bold transition-all disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
             >
               <RefreshCw className="w-3.5 h-3.5" />
@@ -641,7 +661,7 @@ export const AuthView: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => loginWithGoogle()}
+                onClick={handleGoogleLogin}
                 className="w-full mt-2 py-3.5 px-6 rounded-2xl bg-white hover:bg-zinc-100 text-zinc-900 font-bold text-sm transition-all flex items-center justify-center gap-3 shadow-md cursor-pointer hover:scale-[1.01]"
               >
                 <svg className="w-5 h-5" viewBox="0 0 24 24">
@@ -1218,7 +1238,7 @@ export const AuthView: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-zinc-400 mb-1">EMAIL OR USERNAME</label>
+                  <label className="block text-[11px] font-bold uppercase text-zinc-400 mb-1">EMAIL ADDRESS</label>
                   <input
                     type="text"
                     required
