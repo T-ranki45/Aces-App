@@ -245,12 +245,12 @@ export const AuthView: React.FC = () => {
         });
         showToast('Password is too weak. Please use at least 8 characters.', 'info');
       } else if (err?.code === 'auth/operation-not-allowed') {
-        console.warn('Sign up notice: Email/Password provider not enabled in Firebase');
+        console.warn('Sign up notice: Email/password sign-up is unavailable');
         setSignUpError({
           code: 'auth/operation-not-allowed',
-          message: 'Email/Password sign-in provider is disabled in your Firebase project. Please enable "Email/Password" in Firebase Console > Authentication > Sign-in method.'
+          message: 'Email/password sign-up is currently unavailable. Please try again later.'
         });
-        showToast('Email/Password provider is disabled in Firebase Console. Enable it under Authentication > Sign-in method.', 'info');
+        showToast('Email/password sign-up is currently unavailable.', 'info');
       } else {
         console.warn('Sign up notice:', err?.message || err);
         setSignUpError({
@@ -267,7 +267,7 @@ export const AuthView: React.FC = () => {
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!loginIdentifier.trim() || !loginPassword) {
-      showToast('Please enter your username or email and password', 'info');
+      showToast('Please enter your email address and password', 'info');
       return;
     }
 
@@ -636,14 +636,14 @@ export const AuthView: React.FC = () => {
             <form onSubmit={handleLoginSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
-                  EMAIL OR USERNAME
+                  EMAIL ADDRESS
                 </label>
                 <div className="relative">
                   <User className="w-5 h-5 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     required
-                    placeholder="name@example.com or @username"
+                    placeholder="name@example.com"
                     value={loginIdentifier}
                     onChange={e => setLoginIdentifier(e.target.value)}
                     className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm font-medium focus:outline-none focus:border-purple-500 transition-colors"
@@ -1172,7 +1172,7 @@ export const AuthView: React.FC = () => {
                 <div className="text-center">
                   <KeyRound className="w-10 h-10 text-purple-400 mx-auto mb-2" />
                   <h2 className="text-xl font-extrabold text-white">Reset your password</h2>
-                  <p className="text-xs text-zinc-400 mt-1">Enter your registered email address or username to receive an official Firebase reset link.</p>
+                  <p className="text-xs text-zinc-400 mt-1">Enter the email address linked to your Aces account to receive a password reset link.</p>
                 </div>
 
                 <div>
@@ -1180,7 +1180,7 @@ export const AuthView: React.FC = () => {
                   <input
                     type="text"
                     required
-                    placeholder="alex@example.com or @username"
+                    placeholder="alex@example.com"
                     value={forgotIdentifier}
                     onChange={e => setForgotIdentifier(e.target.value)}
                     className="w-full px-4 py-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-white text-sm focus:outline-none focus:border-purple-500"
