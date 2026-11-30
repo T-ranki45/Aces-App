@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp, normalizeHandle } from '../context/AppContext';
-import { db, auth } from '../lib/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { supabase } from '../lib/supabase';
 import { 
   Sparkles, 
   ChevronLeft, 
@@ -96,10 +95,10 @@ export const AuthView: React.FC = () => {
   const [isForgotSent, setIsForgotSent] = useState(false);
 
   // Profile setup (for Google OAuth or missing profile)
-  const [setupName, setSetupName] = useState(auth.currentUser?.displayName || '');
+  const [setupName, setSetupName] = useState('');
   const [setupHandle, setSetupHandle] = useState('');
   const [setupPreference, setSetupPreference] = useState<'Gaming' | 'Latest News' | 'Novels & Study' | 'Developers' | 'Crypto'>('Gaming');
-  const [setupAvatar, setSetupAvatar] = useState(auth.currentUser?.photoURL || PRESET_AVATARS[0]);
+  const [setupAvatar, setSetupAvatar] = useState(PRESET_AVATARS[0]);
 
   // Verification resend cooldown
   const [resendTimer, setResendTimer] = useState(0);
@@ -133,8 +132,9 @@ export const AuthView: React.FC = () => {
     setIsCheckingUsername(true);
     const timeout = setTimeout(async () => {
       try {
-        const uDoc = await getDoc(doc(db, 'usernames', cleanHandle));
-        setIsUsernameAvailable(!uDoc.exists());
+        const { data, error } = await supabase!.from('profiles').select('id').eq('username', cleanHandle).maybeSingle();
+        if (error) throw error;
+        setIsUsernameAvailable(!data);
       } catch (err) {
         console.warn('Username check notice:', err);
         setIsUsernameAvailable(null);
@@ -289,7 +289,7 @@ export const AuthView: React.FC = () => {
   const handleForgotPasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!forgotIdentifier.trim()) {
-      showToast('Please enter your email or username', 'info');
+      showToast('Please enter your email address', 'info');
       return;
     }
 
@@ -373,7 +373,7 @@ export const AuthView: React.FC = () => {
               <span>Real Email Verification Required</span>
             </div>
             <p className="text-[11px] text-zinc-400 leading-relaxed">
-              To protect the network from automated bots, accounts cannot be accessed until email ownership is confirmed through the Firebase link.
+              To protect the network from automated bots, accounts cannot be accessed until email ownership is confirmed through the confirmation link.
             </p>
           </div>
 
