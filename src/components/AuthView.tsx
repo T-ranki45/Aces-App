@@ -56,6 +56,7 @@ export const AuthView: React.FC = () => {
     showToast 
   } = useApp();
 
+  const isGoogleOAuthEnabled = import.meta.env.VITE_GOOGLE_OAUTH_ENABLED === 'true';
   const [viewMode, setViewMode] = useState<'welcome' | 'login' | 'signup' | 'forgot-password'>('welcome');
   const [signUpStep, setSignUpStep] = useState<number>(1);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -651,7 +652,8 @@ export const AuthView: React.FC = () => {
               LOG IN
             </button>
 
-            {/* Google OAuth Login */}
+            {/* Google OAuth is shown only after its provider credentials are configured. */}
+            {isGoogleOAuthEnabled && (
             <div className="pt-2">
               <div className="relative flex py-2 items-center">
                 <div className="flex-grow border-t border-zinc-800" />
@@ -673,6 +675,7 @@ export const AuthView: React.FC = () => {
                 <span>Continue with Google</span>
               </button>
             </div>
+            )}
           </motion.div>
         )}
 
