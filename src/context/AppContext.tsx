@@ -193,6 +193,14 @@ export const normalizeHandle = (handle: string): string => {
   return (handle || '').toLowerCase().trim().replace(/[^a-z0-9_]/g, '');
 };
 
+const getAuthRedirectUrl = (): string => {
+  const configuredAppUrl = import.meta.env.VITE_APP_URL?.trim();
+  if (import.meta.env.PROD && configuredAppUrl) {
+    return configuredAppUrl.replace(/\/$/, '');
+  }
+  return window.location.origin;
+};
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Load initial state from LocalStorage or Fallback to empty array (No bots)
   const [rawUsers, setUsers] = useState<User[]>(() => {
@@ -662,7 +670,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           bio: profileData.bio?.trim() || '',
           avatar_path: profileData.avatar || null
         },
-        emailRedirectTo: window.location.origin
+        emailRedirectTo: getAuthRedirectUrl()
       }
     });
     if (error) throw error;
@@ -705,7 +713,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const loginWithGoogle = async () => {
     const { error } = await requireSupabase().auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.origin }
+      options: { redirectTo: getAuthRedirectUrl() }
     });
     if (error) throw error;
   };
@@ -728,7 +736,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!authPendingEmail) throw new Error('Enter the email address you registered with.');
     const { error } = await requireSupabase().auth.resend({
       type: 'signup',
-      email: authPendingEmail
+      email: authPendingEmail,
+      options: { emailRedirectTo: getAuthRedirectUrl() }
     });
     if (error) throw error;
     showToast('A new confirmation email has been sent.', 'success');
@@ -738,7 +747,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const email = identifier.trim().toLowerCase();
     if (!email.includes('@')) throw new Error('Enter the email address linked to your Aces account.');
     const { error } = await requireSupabase().auth.resetPasswordForEmail(email, {
-      redirectTo: window.location.origin
+      redirectTo: getAuthRedirectUrl()
     });
     if (error) throw error;
     showToast('Password reset instructions have been sent if that account exists.', 'success');
