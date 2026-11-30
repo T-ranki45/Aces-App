@@ -656,7 +656,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       email: trimmedEmail,
       password,
       options: {
-        data: { name: profileData.name?.trim() || 'Aces Creator' },
+        data: {
+          name: profileData.name?.trim() || 'Aces Creator',
+          username: normalizedHandle,
+          bio: profileData.bio?.trim() || '',
+          avatar_path: profileData.avatar || null
+        },
         emailRedirectTo: window.location.origin
       }
     });
@@ -664,11 +669,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (data.session && data.user) {
       const { error: usernameError } = await client.rpc('set_my_username', { p_username: normalizedHandle });
       if (usernameError) throw usernameError;
-      await client.from('profiles').update({
+      const { error: profileError } = await client.from('profiles').update({
         display_name: profileData.name?.trim() || 'Aces Creator',
         bio: profileData.bio?.trim() || '',
         avatar_path: profileData.avatar || null
       }).eq('id', data.user.id);
+      if (profileError) throw profileError;
       setCurrentUserId(data.user.id);
       setIsAuthenticated(true);
       setIsProfileSetupRequired(false);
@@ -742,14 +748,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const client = requireSupabase();
     const { data: { user }, error: userError } = await client.auth.getUser();
     if (userError || !user) throw new Error('Sign in again to finish setting up your profile.');
-    const handle = normalizeHandle(profileData.handle || profileData.name || 'creator');
+    const metadata = user.user_metadata || {};
+    const handle = normalizeHandle(profileData.handle || metadata.username || profileData.name || metadata.name || 'creator');
     if (handle.length < 3) throw new Error('Choose a username with at least 3 characters.');
     const { error: usernameError } = await client.rpc('set_my_username', { p_username: handle });
     if (usernameError) throw usernameError;
     const { error: profileError } = await client.from('profiles').update({
-      display_name: profileData.name?.trim() || 'Aces Creator',
-      bio: profileData.bio?.trim() || '',
-      avatar_path: profileData.avatar || null
+      display_name: profileData.name?.trim() || metadata.name || 'Aces Creator',
+      bio: profileData.bio?.trim() || metadata.bio || '',
+      avatar_path: profileData.avatar || metadata.avatar_path || null
     }).eq('id', user.id);
     if (profileError) throw profileError;
     setCurrentUserId(user.id);
