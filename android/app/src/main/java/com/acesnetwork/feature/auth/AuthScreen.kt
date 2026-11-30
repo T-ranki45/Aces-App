@@ -46,6 +46,7 @@ fun AuthScreen(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var isCreatingAccount by remember { mutableStateOf(false) }
+    var isResettingPassword by remember { mutableStateOf(false) }
     var isBusy by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -67,14 +68,14 @@ fun AuthScreen(
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            text = if (isCreatingAccount) "Create your space." else "Welcome back.",
+            text = when { isResettingPassword -> "Reset your password."; isCreatingAccount -> "Create your space."; else -> "Welcome back." },
             color = Color.White,
             fontSize = 29.sp,
             fontWeight = FontWeight.Bold
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Connect with people, communities and ideas.",
+            text = "One Aces account. Your communities, conversations and profile across every device.",
             color = AuthMuted,
             fontSize = 14.sp
         )
@@ -92,11 +93,11 @@ fun AuthScreen(
                     label = { Text("Email address") },
                     singleLine = true
                 )
-                OutlinedTextField(
+                if (!isResettingPassword) OutlinedTextField(
                     value = password,
                     onValueChange = { password = it; feedback = null },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Password") },
+                    label = { Text(if (isResettingPassword) "Password" else "Password") },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation()
                 )
@@ -111,12 +112,19 @@ fun AuthScreen(
                             isBusy = true
                             feedback = null
                             try {
-                                if (isCreatingAccount) {
-                                    repository.signUp(email, password)
-                                    feedback = "Account request sent. Check your inbox for a verification email, then sign in."
-                                } else {
-                                    repository.signIn(email, password)
-                                    onAuthenticated()
+                                when {
+                                    isResettingPassword -> {
+                                        repository.sendPasswordReset(email)
+                                        feedback = "If an account exists for that email, password reset instructions have been sent."
+                                    }
+                                    isCreatingAccount -> {
+                                        repository.signUp(email, password)
+                                        feedback = "Check your inbox to confirm your email, then sign in here."
+                                    }
+                                    else -> {
+                                        repository.signIn(email, password)
+                                        onAuthenticated()
+                                    }
                                 }
                             } catch (error: Exception) {
                                 feedback = error.message?.take(180) ?: "Something went wrong. Please try again."
@@ -125,7 +133,7 @@ fun AuthScreen(
                             }
                         }
                     },
-                    enabled = !isBusy && email.isNotBlank() && password.length >= 6,
+                    enabled = !isBusy && email.contains("@") && (isResettingPassword || password.length >= 8),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (isBusy) {
@@ -135,21 +143,28 @@ fun AuthScreen(
                             color = Color.White
                         )
                     } else {
-                        Text(if (isCreatingAccount) "Create account" else "Sign in")
+                        Text(when { isResettingPassword -> "Send reset link"; isCreatingAccount -> "Create account"; else -> "Sign in" })
                     }
                 }
 
+                if (!isCreatingAccount && !isResettingPassword) {
+                    TextButton(onClick = { isResettingPassword = true; feedback = null }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Forgot password?")
+                    }
+                }
                 TextButton(
                     onClick = {
-                        isCreatingAccount = !isCreatingAccount
+                        if (isResettingPassword) isResettingPassword = false
+                        else isCreatingAccount = !isCreatingAccount
                         feedback = null
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        if (isCreatingAccount) "Already have an account? Sign in"
-                        else "New to Aces Network? Create an account"
-                    )
+                    Text(when {
+                        isResettingPassword -> "Back to sign in"
+                        isCreatingAccount -> "Already have an account? Sign in"
+                        else -> "New to Aces Network? Create an account"
+                    })
                 }
             }
         }
