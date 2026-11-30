@@ -5,6 +5,9 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // Only VITE_-prefixed variables are exposed to browser code.
+    envPrefix: 'VITE_',
+    envDir: process.cwd(),
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {
