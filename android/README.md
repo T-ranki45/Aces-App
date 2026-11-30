@@ -41,3 +41,36 @@ The Android project has not yet been compiled in this environment. The Gradle wr
 ## Preservation
 
 Do not move or replace the existing web application. Android changes belong under this directory.
+
+
+## App updates and installation
+
+The Android app checks the public GitHub Releases endpoint on launch. When a newer stable release is published, it offers an in-app **Download & install** prompt. Android still requires the user to approve installation; apps distributed outside Google Play cannot silently install APK updates.
+
+### One-time release signing setup
+
+All updates must be signed with the same private signing key. Create a dedicated release key locally and keep its keystore private:
+
+```bash
+keytool -genkeypair -v -keystore aces-network-release.jks -alias aces-network -keyalg RSA -keysize 2048 -validity 10000
+base64 -w 0 aces-network-release.jks
+```
+
+On Windows PowerShell, encode it with:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("aces-network-release.jks"))
+```
+
+In the GitHub repository settings, add these Actions secrets (never commit or paste the values into chat):
+
+- `ANDROID_KEYSTORE_BASE64` — the base64 output
+- `ANDROID_KEYSTORE_PASSWORD` — the keystore password
+- `ANDROID_KEY_ALIAS` — `aces-network` (or the alias chosen)
+- `ANDROID_KEY_PASSWORD` — the key password
+
+After the secrets are set, publish a release by pushing a version tag such as `v0.2.0` from this branch. The workflow builds a consistently signed APK and attaches it to a GitHub Release as `app-release.apk`. The app's update checker downloads that asset.
+
+**Important:** an APK previously installed from the existing CI debug-artifact workflow uses a different debug signing key. Android will not allow a differently signed release APK to update it in place. For the first move to the signed release channel, uninstall the old debug build and install the first signed release once. After that, future releases can update over the existing installation without uninstalling or losing app data.
+
+Do not lose the release keystore or its passwords. Without the original signing key, Android will reject future updates.
