@@ -598,6 +598,12 @@ export const AuthView: React.FC = () => {
           )}
         </div>
 
+        {!isSupabaseConfigured && (
+          <div role="alert" className="mb-4 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-xs leading-5 text-amber-200">
+            Account services are not configured for this build yet. Please try again after the backend settings are completed.
+          </div>
+        )}
+
         {/* VIEW MODE 1: WELCOME SCREEN */}
         {viewMode === 'welcome' && (
           <motion.div 
