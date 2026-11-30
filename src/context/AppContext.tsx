@@ -272,7 +272,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     // Supabase is the single identity provider for web and Android.
-    const { data: { subscription: authSubscription } } = requireSupabase().auth.onAuthStateChange((_event, session) => {
+    if (!supabase) {
+      setIsAuthLoading(false);
+      return;
+    }
+    const { data: { subscription: authSubscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       const userId = session?.user?.id || '';
       setCurrentUserId(userId);
       setIsAuthenticated(Boolean(userId));
@@ -283,9 +287,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     const unsubscribeAuth = () => authSubscription.unsubscribe();
 
-    // Load the shared Supabase profile for the authenticated identity.
-    const unsubscribeSharedProfile = () => {};
-        // Real Firestore snapshot listener: purely reflects real database state, zero auto-seeding
+    // Real Firestore snapshot listener: purely reflects real database state, zero auto-seeding
     const unsubscribeUsers = onSnapshot(collection(db, 'users'), (snapshot) => {
       const fetchedUsers: User[] = [];
       snapshot.forEach(docSnap => {
