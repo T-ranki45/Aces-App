@@ -66,14 +66,26 @@ export async function updateCurrentSharedProfile(
   if (authError) throw authError;
   if (!authData.user) throw new Error('Sign in to Supabase before updating your shared profile.');
 
+  let usernameResult: ProfileRow | null = null;
+
+  // Username changes use a database RPC with a case-insensitive unique index,
+  // so concurrent claims cannot reserve the same handle.
+  if (updates.username !== undefined) {
+    const { data, error } = await client.rpc('set_my_username', {
+      p_username: updates.username ?? '',
+    });
+    if (error) throw error;
+    usernameResult = data as ProfileRow;
+  }
+
   const patch: Record<string, string | null> = {};
-  if (updates.username !== undefined) patch.username = updates.username?.trim() || null;
   if (updates.displayName !== undefined) patch.display_name = updates.displayName.trim();
   if (updates.bio !== undefined) patch.bio = updates.bio;
   if (updates.avatarPath !== undefined) patch.avatar_path = updates.avatarPath;
   if (updates.bannerPath !== undefined) patch.banner_path = updates.bannerPath;
 
   if (Object.keys(patch).length === 0) {
+    if (usernameResult) return mapProfile(usernameResult);
     const existing = await getCurrentSharedProfile();
     if (!existing) throw new Error('No shared profile exists for this account yet.');
     return existing;
