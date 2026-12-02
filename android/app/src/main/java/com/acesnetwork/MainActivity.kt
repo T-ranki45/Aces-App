@@ -55,6 +55,9 @@ import com.acesnetwork.data.repository.ProfileRepository
 import com.acesnetwork.feature.profile.ProfileScreen
 import com.acesnetwork.data.repository.MessagesRepository
 import com.acesnetwork.feature.messages.MessagesScreen
+import com.acesnetwork.data.repository.CommunityRepository
+import com.acesnetwork.feature.community.ExploreScreen
+import com.acesnetwork.feature.community.ServersScreen
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
@@ -192,6 +195,8 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                 }
                 when (selectedTab) {
                     0 -> if (supabaseClient != null && isAuthenticated) FeedScreen(remember(supabaseClient) { FeedRepository(supabaseClient) }) else HomeScreen()
+                    1 -> if (supabaseClient != null && isAuthenticated) ServersScreen(remember(supabaseClient) { CommunityRepository(supabaseClient) }) else PlaceholderScreen("Servers")
+                    2 -> if (supabaseClient != null && isAuthenticated) ExploreScreen(remember(supabaseClient) { CommunityRepository(supabaseClient) }) else PlaceholderScreen("Explore")
                     3 -> if (supabaseClient != null && isAuthenticated && session?.user?.id != null) {
                         MessagesScreen(
                             repository = remember(supabaseClient) { MessagesRepository(supabaseClient) },
