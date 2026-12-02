@@ -44,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.github.jan.supabase.auth.auth
 import com.acesnetwork.core.network.SupabaseClientProvider
+import com.acesnetwork.core.ui.theme.AcesColors
 import com.acesnetwork.core.update.AppUpdate
 import com.acesnetwork.core.update.AppUpdateManager
 import com.acesnetwork.data.repository.SupabaseAuthRepository
@@ -64,11 +65,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Ink = Color(0xFF090B12)
-private val Panel = Color(0xFF141824)
-private val Muted = Color(0xFF9299AA)
-private val Accent = Color(0xFF8B7CFF)
-private val SoftBlue = Color(0xFF55C7F5)
+private val Ink = AcesColors.Background
+private val Panel = AcesColors.Surface
+private val Muted = AcesColors.TextSecondary
+private val Accent = AcesColors.PurpleBright
+private val SoftBlue = AcesColors.Indigo
 
 class MainActivity : ComponentActivity() {
     private var activeDownloadId: Long = -1L
@@ -125,7 +126,7 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
     var updateStatus by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { availableUpdate = runCatching { AppUpdateManager.findUpdate() }.getOrNull() }
     val session = supabaseClient?.auth?.currentSessionOrNull()
-    val tabs = listOf("Home", "Servers", "Explore", "Messages", "Profile")
+    val tabs = listOf("Feed", "Servers", "Explore", "Chat", "Profile")
     MaterialTheme(colorScheme = darkColorScheme(
         background = Ink, surface = Panel, primary = Accent,
         secondary = SoftBlue, onBackground = Color.White, onSurface = Color.White
@@ -165,26 +166,26 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
             } else Column(Modifier.fillMaxSize()) {
                 Row(
                     modifier = Modifier.fillMaxWidth()
-                        .background(Panel)
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                        .background(Ink)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
-                        Modifier.size(34.dp).clip(RoundedCornerShape(13.dp))
-                            .background(Accent.copy(alpha = 0.18f)),
+                        Modifier.size(36.dp).clip(RoundedCornerShape(14.dp))
+                            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(AcesColors.Purple.copy(alpha = .28f), AcesColors.Indigo.copy(alpha = .18f)))),
                         contentAlignment = Alignment.Center
                     ) {
                         Text("♠", color = Color(0xFFE9D5FF), fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     }
-                    Text("  ACES", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                    Surface(color = Color.White.copy(alpha = 0.04f), shape = RoundedCornerShape(30.dp),
+                    Text("  ACES", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.2.sp)
+                    Surface(color = Color.White.copy(alpha = 0.035f), shape = RoundedCornerShape(30.dp),
                         modifier = Modifier.padding(start = 9.dp)) {
                         Text("COMMUNITY", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
                     }
                     Spacer(Modifier.weight(1f))
-                    Text("⌕", color = Muted, fontSize = 24.sp, modifier = Modifier.padding(horizontal = 8.dp))
-                    Box(Modifier.size(32.dp).clip(CircleShape).background(Accent.copy(alpha = 0.2f)),
+                    Box(Modifier.size(36.dp).clip(CircleShape).background(Panel), contentAlignment = Alignment.Center) { Text("⌕", color = Muted, fontSize = 22.sp) }
+                    Box(Modifier.size(36.dp).clip(CircleShape).background(Accent.copy(alpha = 0.2f)),
                         contentAlignment = Alignment.Center) {
                         Text("A", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
@@ -215,7 +216,8 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                     } else PlaceholderScreen("Profile")
                     else -> PlaceholderScreen(tabs[selectedTab])
                 }
-                NavigationBar(containerColor = Panel, contentColor = Color.White) {
+                NavigationBar(containerColor = Color(0xFF0D0D12), contentColor = Color.White,
+                    tonalElevation = 0.dp) {
                     tabs.forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = selectedTab == index,
@@ -223,11 +225,11 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                             icon = {
                                 val glyphs = listOf("⌂", "⌗", "⌕", "✉", "◉")
                                 Text(glyphs[index],
-                                    color = if (selectedTab == index) Color(0xFFD8B4FE) else Muted,
+                                    color = if (selectedTab == index) AcesColors.PurpleSoft else Muted,
                                     fontSize = 19.sp,
                                     fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal)
                             },
-                            label = { Text(label, fontSize = 10.sp) }
+                            label = { Text(label, fontSize = 10.sp, fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium) }
                         )
                     }
                 }
