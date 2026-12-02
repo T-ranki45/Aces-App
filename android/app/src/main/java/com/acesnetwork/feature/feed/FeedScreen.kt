@@ -3,9 +3,11 @@ package com.acesnetwork.feature.feed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,8 +15,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -49,6 +53,7 @@ private val Ink = AcesColors.Background
 private val Panel = AcesColors.Surface
 private val Muted = AcesColors.TextSecondary
 private val Accent = AcesColors.PurpleBright
+private val CardShape = RoundedCornerShape(22.dp)
 
 @Composable
 fun FeedScreen(repository: FeedRepository) {
@@ -118,115 +123,157 @@ fun FeedScreen(repository: FeedRepository) {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(Ink),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            start = 16.dp, end = 16.dp, top = 18.dp, bottom = 28.dp
+        modifier = Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Color(0xFF100C18), Ink), endY = 520f)
         ),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 30.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("✦", color = AcesColors.PurpleSoft, fontSize = 13.sp)
-                        Text("  ACES COMMUNITY", color = AcesColors.PurpleSoft, fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("✦", color = AcesColors.PurpleSoft, fontSize = 13.sp)
+                            Text("  ACES COMMUNITY", color = AcesColors.PurpleSoft, fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text("Your daily pulse", color = AcesColors.TextPrimary, fontSize = 27.sp,
+                            fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.7).sp)
+                        Spacer(Modifier.height(4.dp))
+                        Text("Stories and conversations from your people.", color = Muted, fontSize = 12.sp)
                     }
-                    Spacer(Modifier.height(5.dp))
-                    Text("Your daily pulse", color = AcesColors.TextPrimary, fontSize = 27.sp,
-                        fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.7).sp)
-                    Spacer(Modifier.height(4.dp))
-                    Text("Stories and conversations from your people.", color = Muted, fontSize = 12.sp)
-                }
-                Surface(color = Color(0xFF14251F), shape = RoundedCornerShape(30.dp),
-                    modifier = Modifier.padding(start = 8.dp)) {
-                    Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(6.dp).clip(CircleShape).background(AcesColors.Emerald))
-                        Text("  Live", color = Color(0xFF9AE6C2), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Surface(color = Color(0xFF14251F), shape = RoundedCornerShape(30.dp)) {
+                        Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(6.dp).clip(CircleShape).background(AcesColors.Emerald))
+                            Text("  Live community", color = Color(0xFF9AE6C2), fontSize = 9.sp,
+                                fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
         }
 
+        item { StoriesPreview(posts = posts) }
+
         item {
-            Surface(color = Color(0xFF15121D), shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.fillMaxWidth().border(1.dp, Color(0x2EA855F7), RoundedCornerShape(24.dp))) {
+            Surface(
+                color = Color(0xFF15121D),
+                shape = CardShape,
+                modifier = Modifier.fillMaxWidth()
+                    .border(1.dp, Color(0x339333EA), CardShape)
+            ) {
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Create something", color = AcesColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("Make your voice heard", color = AcesColors.TextPrimary,
+                                fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(4.dp))
-                            Text("Your next post belongs in the conversation.", color = Muted, fontSize = 11.sp)
+                            Text("Share an idea with the ACES community.", color = Muted, fontSize = 11.sp)
                         }
-                        Box(Modifier.size(38.dp).clip(RoundedCornerShape(14.dp))
-                            .background(Brush.linearGradient(listOf(AcesColors.Purple, AcesColors.Indigo))),
-                            contentAlignment = Alignment.Center) {
-                            Text("+", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Light)
-                        }
+                        Box(
+                            Modifier.size(40.dp).clip(RoundedCornerShape(14.dp))
+                                .background(Brush.linearGradient(listOf(AcesColors.Purple, AcesColors.Indigo))),
+                            contentAlignment = Alignment.Center
+                        ) { Text("✦", color = Color.White, fontSize = 20.sp) }
                     }
-                    Spacer(Modifier.height(14.dp))
-                    Surface(color = Color(0xFF09090B), shape = RoundedCornerShape(15.dp),
-                        modifier = Modifier.fillMaxWidth().clickable { showComposer = true }
-                            .border(1.dp, AcesColors.Border, RoundedCornerShape(15.dp))) {
-                        Row(Modifier.padding(horizontal = 13.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFF38205A)),
-                                contentAlignment = Alignment.Center) {
-                                Text("A", color = AcesColors.PurpleSoft, fontWeight = FontWeight.Bold)
-                            }
-                            Text("  What's on your mind?", color = AcesColors.TextMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                            Text("＋", color = AcesColors.PurpleSoft, fontSize = 20.sp)
+                    Spacer(Modifier.height(15.dp))
+                    Surface(
+                        color = Color(0xFF09090B),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                            .border(1.dp, AcesColors.Border, RoundedCornerShape(16.dp))
+                            .clickable { showComposer = true }
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier.size(38.dp).clip(CircleShape)
+                                    .background(Brush.linearGradient(listOf(AcesColors.Purple, AcesColors.Indigo))),
+                                contentAlignment = Alignment.Center
+                            ) { Text("A", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                            Text("  What's on your mind?", color = AcesColors.TextMuted,
+                                fontSize = 12.sp, modifier = Modifier.weight(1f))
+                            Box(
+                                Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(AcesColors.Purple),
+                                contentAlignment = Alignment.Center
+                            ) { Text("+", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Light) }
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        Text("▧  Photo", color = AcesColors.PurpleSoft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        Text("▥  Poll", color = Color(0xFFA5B4FC), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        Text("</>  Code", color = Color(0xFF6EE7B7), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(22.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ComposerAction("▧", "Photo", AcesColors.PurpleSoft)
+                        ComposerAction("▥", "Poll", Color(0xFFA5B4FC))
+                        ComposerAction("</>", "Code", Color(0xFF6EE7B7))
+                        Spacer(Modifier.weight(1f))
+                        Text("PUBLIC", color = AcesColors.TextMuted, fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                     }
                 }
             }
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Latest posts", color = AcesColors.TextPrimary, fontSize = 14.sp,
+                    Text("Latest posts", color = AcesColors.TextPrimary, fontSize = 15.sp,
                         fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Text("${posts.size} ${if (posts.size == 1) "post" else "posts"}",
                         color = AcesColors.TextMuted, fontSize = 10.sp)
                 }
-                Surface(color = Color(0xFF18151F), shape = RoundedCornerShape(30.dp)) {
-                    Text("  For you     ·     Following     ·     Media & code     ·     VIP creators  ",
-                        modifier = Modifier.padding(vertical = 10.dp),
-                        color = AcesColors.PurpleSoft, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FeedFilterChip("For you", selected = true)
+                    FeedFilterChip("Following")
+                    FeedFilterChip("Media & code")
+                    FeedFilterChip("VIP creators")
                 }
             }
         }
 
         if (isLoading) {
             item {
-                Box(Modifier.fillMaxWidth().padding(vertical = 28.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().padding(vertical = 34.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = Accent, strokeWidth = 2.dp)
                 }
             }
         } else if (posts.isEmpty()) {
             item {
-                Surface(color = Panel, shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, RoundedCornerShape(24.dp))) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("✦", color = AcesColors.PurpleSoft, fontSize = 24.sp)
-                        Spacer(Modifier.height(10.dp))
-                        Text("Nothing in your feed yet", color = AcesColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Surface(
+                    color = Panel,
+                    shape = CardShape,
+                    modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, CardShape)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 30.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            Modifier.size(48.dp).clip(RoundedCornerShape(17.dp))
+                                .background(Color(0x269333EA)),
+                            contentAlignment = Alignment.Center
+                        ) { Text("✦", color = AcesColors.PurpleSoft, fontSize = 22.sp) }
+                        Spacer(Modifier.height(12.dp))
+                        Text("Nothing in this feed yet", color = AcesColors.TextPrimary,
+                            fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Spacer(Modifier.height(6.dp))
-                        Text("Start the conversation with a thought or an update.", color = Muted, fontSize = 11.sp)
+                        Text("Be the first to start a conversation.", color = Muted, fontSize = 11.sp)
                         Spacer(Modifier.height(16.dp))
-                        Button(onClick = { showComposer = true },
+                        Button(
+                            onClick = { showComposer = true },
                             colors = ButtonDefaults.buttonColors(containerColor = AcesColors.Purple),
-                            shape = RoundedCornerShape(14.dp)) {
-                            Text("＋  Create a post", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        }
+                            shape = RoundedCornerShape(14.dp)
+                        ) { Text("+  Create a post", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                     }
                 }
             }
@@ -237,7 +284,8 @@ fun FeedScreen(repository: FeedRepository) {
         error?.let { message ->
             item {
                 Surface(color = Color(0xFF2A151B), shape = RoundedCornerShape(14.dp)) {
-                    Text(message, color = Color(0xFFFDA4AF), fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+                    Text(message, color = Color(0xFFFDA4AF), fontSize = 12.sp,
+                        modifier = Modifier.padding(12.dp))
                 }
             }
         }
@@ -245,32 +293,138 @@ fun FeedScreen(repository: FeedRepository) {
 }
 
 @Composable
+private fun StoriesPreview(posts: List<FeedPost>) {
+    Surface(
+        color = Color(0x8C18181B),
+        shape = CardShape,
+        modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border.copy(alpha = .7f), CardShape)
+    ) {
+        Column(Modifier.padding(horizontal = 13.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("✦", color = AcesColors.PurpleSoft, fontSize = 13.sp)
+                Text("  Stories", color = AcesColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text("Highlights · 24h", color = AcesColors.TextMuted, fontSize = 9.sp)
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(15.dp)
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(66.dp)) {
+                    Box(
+                        Modifier.size(62.dp).border(1.dp, AcesColors.PurpleBright.copy(alpha = .8f),
+                            CircleShape).padding(4.dp).border(1.dp, AcesColors.Border, CircleShape)
+                            .padding(4.dp).clip(CircleShape).background(Color(0xFF34204A)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("+", color = AcesColors.PurpleSoft, fontSize = 24.sp, fontWeight = FontWeight.Light)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text("Your story", color = AcesColors.TextSecondary, fontSize = 9.sp)
+                }
+                posts.distinctBy { it.username ?: it.authorName }.take(8).forEach { post ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(66.dp)) {
+                        Box(
+                            Modifier.size(62.dp).background(
+                                Brush.linearGradient(listOf(AcesColors.PurpleBright, AcesColors.Pink, AcesColors.Indigo)),
+                                CircleShape
+                            ).padding(3.dp).background(Ink, CircleShape).padding(3.dp)
+                                .clip(CircleShape).background(Color(0xFF30233E)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(post.authorName.take(1).uppercase(), color = AcesColors.PurpleSoft,
+                                fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(post.username?.let { "@${it}" } ?: post.authorName,
+                            color = AcesColors.TextSecondary, fontSize = 9.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComposerAction(symbol: String, label: String, tint: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(symbol, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.width(5.dp))
+        Text(label, color = AcesColors.TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun FeedFilterChip(label: String, selected: Boolean = false) {
+    Surface(
+        color = if (selected) Color(0x269333EA) else Color(0xFF18181B),
+        shape = RoundedCornerShape(30.dp),
+        modifier = Modifier.border(
+            1.dp,
+            if (selected) Color(0x669333EA) else AcesColors.Border,
+            RoundedCornerShape(30.dp)
+        )
+    ) {
+        Text(
+            label,
+            color = if (selected) AcesColors.PurpleSoft else AcesColors.TextSecondary,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+        )
+    }
+}
+
+@Composable
 private fun AcesPostCard(post: FeedPost) {
-    Surface(color = Panel, shape = RoundedCornerShape(22.dp),
-        modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, RoundedCornerShape(22.dp))) {
+    Surface(
+        color = Color(0xE618181B),
+        shape = CardShape,
+        modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border.copy(alpha = .9f), CardShape)
+    ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(42.dp).clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(AcesColors.Purple, AcesColors.Indigo))),
-                    contentAlignment = Alignment.Center) {
-                    Text(post.authorName.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Box(
+                    Modifier.size(42.dp).clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(AcesColors.Purple, AcesColors.Indigo))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(post.authorName.take(1).uppercase(), color = Color.White,
+                        fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 }
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                    Text(post.authorName, color = AcesColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text(post.username?.let { "@$it" } ?: "Aces member", color = AcesColors.TextMuted, fontSize = 10.sp)
+                    Text(post.authorName, color = AcesColors.TextPrimary,
+                        fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(post.username?.let { "@${it}" } ?: "Aces member",
+                        color = AcesColors.TextMuted, fontSize = 10.sp)
                 }
                 Text("•••", color = AcesColors.TextMuted, fontSize = 16.sp)
             }
             Spacer(Modifier.height(14.dp))
-            Text(post.body, color = Color(0xFFE4E4E7), fontSize = 13.sp, lineHeight = 20.sp)
-            Spacer(Modifier.height(14.dp))
+            Text(post.body, color = Color(0xFFE4E4E7), fontSize = 13.sp, lineHeight = 21.sp)
+            Spacer(Modifier.height(15.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(AcesColors.Border))
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Text("♡  Like", color = AcesColors.TextMuted, fontSize = 11.sp)
-                Text("○  Comment", color = AcesColors.TextMuted, fontSize = 11.sp)
-                Text("↗  Share", color = AcesColors.TextMuted, fontSize = 11.sp)
+            Spacer(Modifier.height(11.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PostAction("♡", "Like")
+                PostAction("○", "Comment")
+                PostAction("↗", "Share")
+                Text("▱", color = AcesColors.TextMuted, fontSize = 18.sp)
             }
         }
+    }
+}
+
+@Composable
+private fun PostAction(symbol: String, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(symbol, color = AcesColors.TextMuted, fontSize = 16.sp)
+        Spacer(Modifier.width(6.dp))
+        Text(label, color = AcesColors.TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium)
     }
 }
