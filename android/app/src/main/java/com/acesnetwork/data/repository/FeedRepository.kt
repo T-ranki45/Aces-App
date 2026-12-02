@@ -39,8 +39,30 @@ data class FeedPost(
     val authorName: String,
     val username: String?,
     val body: String,
-    val createdAt: String
+    val createdAt: String,
+    val likesCount: Int = 0,
+    val commentsCount: Int = 0,
+    val isLiked: Boolean = false,
+    val isBookmarked: Boolean = false
 )
+
+@Serializable
+private data class PostLikeRecord(@SerialName("post_id") val postId: String, @SerialName("user_id") val userId: String)
+
+@Serializable
+private data class BookmarkRecord(@SerialName("post_id") val postId: String, @SerialName("user_id") val userId: String)
+
+@Serializable
+private data class CommentCountRecord(@SerialName("post_id") val postId: String)
+
+@Serializable
+private data class NewPostLikeRecord(@SerialName("post_id") val postId: String, @SerialName("user_id") val userId: String)
+
+@Serializable
+private data class NewBookmarkRecord(@SerialName("post_id") val postId: String, @SerialName("user_id") val userId: String)
+
+@Serializable
+private data class NewCommentRecord(@SerialName("post_id") val postId: String, @SerialName("author_id") val authorId: String, val body: String)
 
 class FeedRepository(private val supabase: SupabaseClient) {
     suspend fun loadFeed(): List<FeedPost> {
@@ -53,6 +75,17 @@ class FeedRepository(private val supabase: SupabaseClient) {
 
         val profiles = supabase.from("profiles").select().decodeList<ProfileRecord>()
             .associateBy { it.id }
+        val userId = supabase.auth.currentSessionOrNull()?.user?.id
+        val likes = supabase.from("post_likes").select { limit(2000) }.decodeList<PostLikeRecord>()
+        val comments = supabase.from("comments").select { limit(2000) }.decodeList<CommentCountRecord>()
+        val bookmarks = if (userId == null) emptyList() else supabase.from("bookmarks").select {
+            filter { eq("user_id", userId) }
+            limit(500)
+        }.decodeList<BookmarkRecord>()
+        val likesByPost = likes.groupingBy { it.postId }.eachCount()
+        val commentsByPost = comments.groupingBy { it.postId }.eachCount()
+        val likedIds = likes.filter { it.userId == userId }.map { it.postId }.toSet()
+        val bookmarkedIds = bookmarks.map { it.postId }.toSet()
 
         return posts.map { post ->
             val author = profiles[post.authorId]
@@ -61,9 +94,49 @@ class FeedRepository(private val supabase: SupabaseClient) {
                 authorName = author?.displayName ?: "Aces member",
                 username = author?.username,
                 body = post.body,
-                createdAt = post.createdAt
+                createdAt = post.createdAt,
+                likesCount = likesByPost[post.id] ?: 0,
+                commentsCount = commentsByPost[post.id] ?: 0,
+                isLiked = post.id in likedIds,
+                isBookmarked = post.id in bookmarkedIds
             )
         }
+    }
+
+    suspend fun toggleLike(postId: String) {
+        val userId = supabase.auth.currentSessionOrNull()?.user?.id
+            ?: error("Sign in to like posts.")
+        val existing = supabase.from("post_likes").select {
+            filter { eq("post_id", postId); eq("user_id", userId) }
+            limit(1)
+        }.decodeList<PostLikeRecord>().firstOrNull()
+        if (existing == null) supabase.from("post_likes").insert(NewPostLikeRecord(postId, userId))
+        else supabase.from("post_likes").delete {
+            filter { eq("post_id", postId); eq("user_id", userId) }
+        }
+    }
+
+    suspend fun toggleBookmark(postId: String) {
+        val userId = supabase.auth.currentSessionOrNull()?.user?.id
+            ?: error("Sign in to save posts.")
+        val existing = supabase.from("bookmarks").select {
+            filter { eq("post_id", postId); eq("user_id", userId) }
+            limit(1)
+        }.decodeList<BookmarkRecord>().firstOrNull()
+        if (existing == null) supabase.from("bookmarks").insert(NewBookmarkRecord(postId, userId))
+        else supabase.from("bookmarks").delete {
+            filter { eq("post_id", postId); eq("user_id", userId) }
+        }
+    }
+
+    suspend fun addComment(postId: String, body: String) {
+        val cleanBody = body.trim()
+        require(cleanBody.isNotEmpty() && cleanBody.length <= 5000) {
+            "Comments must contain 1–5,000 characters."
+        }
+        val userId = supabase.auth.currentSessionOrNull()?.user?.id
+            ?: error("Sign in to comment.")
+        supabase.from("comments").insert(NewCommentRecord(postId, userId, cleanBody))
     }
 
     suspend fun createPost(body: String) {
