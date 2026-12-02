@@ -53,9 +53,6 @@ class MediaStorageRepository(private val supabase: SupabaseClient) {
         require(bucketName in setOf("aces-avatars", "aces-post-media", "aces-story-media", "aces-dm-media")) {
             "Unknown Aces media bucket."
         }
-        require(objectPath.startsWith("${currentUserId()}/")) {
-            "You can only request a private media link for your own uploaded files."
-        }
         return supabase.storage.from(bucketName).createSignedUrl(
             path = objectPath,
             expiresIn = kotlin.time.Duration.parse("15m")
