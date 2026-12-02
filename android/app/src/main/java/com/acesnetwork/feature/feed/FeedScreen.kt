@@ -3,7 +3,6 @@ package com.acesnetwork.feature.feed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -378,7 +377,11 @@ private fun FeedFilterChip(label: String, selected: Boolean = false) {
 }
 
 @Composable
-private fun AcesPostCard(post: FeedPost, repository: FeedRepository, onRefresh: () -> Unit) {\n    val scope = rememberCoroutineScope()\n    var actionError by remember { mutableStateOf<String?>(null) }\n    var showCommentDialog by remember { mutableStateOf(false) }\n    var commentDraft by remember { mutableStateOf("") }
+private fun AcesPostCard(post: FeedPost, repository: FeedRepository, onRefresh: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var actionError by remember { mutableStateOf<String?>(null) }
+    var showCommentDialog by remember { mutableStateOf(false) }
+    var commentDraft by remember { mutableStateOf("") }
     Surface(
         color = Color(0xE618181B),
         shape = CardShape,
