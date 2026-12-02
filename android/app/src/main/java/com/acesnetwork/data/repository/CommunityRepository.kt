@@ -235,6 +235,12 @@ class CommunityRepository(private val supabase: SupabaseClient) {
         }
     }
 
+    suspend fun loadExploreProfiles(): List<AccountProfile> =
+        supabase.from("profiles").select {
+            order("display_name", Order.ASCENDING)
+            limit(100)
+        }.decodeList()
+
     suspend fun loadFollowingIds(): Set<String> =
         supabase.from("follows").select {
             filter { eq("follower_id", userId()) }
