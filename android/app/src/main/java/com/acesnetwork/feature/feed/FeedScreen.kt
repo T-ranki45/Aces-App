@@ -378,7 +378,7 @@ private fun FeedFilterChip(label: String, selected: Boolean = false) {
 }
 
 @Composable
-private fun AcesPostCard(post: FeedPost, repository: FeedRepository, onRefresh: () -> Unit) {
+private fun AcesPostCard(post: FeedPost, repository: FeedRepository, onRefresh: () -> Unit) {\n    val scope = rememberCoroutineScope()\n    var actionError by remember { mutableStateOf<String?>(null) }\n    var showCommentDialog by remember { mutableStateOf(false) }\n    var commentDraft by remember { mutableStateOf("") }
     Surface(
         color = Color(0xE618181B),
         shape = CardShape,
@@ -443,6 +443,44 @@ private fun AcesPostCard(post: FeedPost, repository: FeedRepository, onRefresh: 
             }
             actionError?.let { Text(it, color = Color(0xFFFDA4AF), fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp)) }
         }
+    }
+    if (showCommentDialog) {
+        AlertDialog(
+            onDismissRequest = { showCommentDialog = false },
+            containerColor = AcesColors.SurfaceRaised,
+            title = { Text("Add a comment", color = AcesColors.TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = commentDraft,
+                    onValueChange = { if (it.length <= 5000) commentDraft = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Write a thoughtful reply…") },
+                    minLines = 2,
+                    maxLines = 5
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = commentDraft.isNotBlank(),
+                    onClick = {
+                        scope.launch {
+                            runCatching { repository.addComment(post.id, commentDraft) }
+                                .onSuccess {
+                                    commentDraft = ""
+                                    showCommentDialog = false
+                                    onRefresh()
+                                }
+                                .onFailure { actionError = it.message ?: "Could not add comment." }
+                        }
+                    }
+                ) { Text("Comment", color = AcesColors.PurpleSoft) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCommentDialog = false }) {
+                    Text("Cancel", color = AcesColors.TextMuted)
+                }
+            }
+        )
     }
 }
 
