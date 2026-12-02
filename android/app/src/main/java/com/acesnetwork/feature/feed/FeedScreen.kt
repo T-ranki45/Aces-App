@@ -3,6 +3,7 @@ package com.acesnetwork.feature.feed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -278,7 +279,7 @@ fun FeedScreen(repository: FeedRepository) {
                 }
             }
         } else {
-            items(posts, key = { it.id }) { post -> AcesPostCard(post) }
+            items(posts, key = { it.id }) { post -> AcesPostCard(post, repository) { scope.launch { refresh() } } }
         }
 
         error?.let { message ->
@@ -377,7 +378,7 @@ private fun FeedFilterChip(label: String, selected: Boolean = false) {
 }
 
 @Composable
-private fun AcesPostCard(post: FeedPost) {
+private fun AcesPostCard(post: FeedPost, repository: FeedRepository, onRefresh: () -> Unit) {
     Surface(
         color = Color(0xE618181B),
         shape = CardShape,
@@ -411,20 +412,45 @@ private fun AcesPostCard(post: FeedPost) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                PostAction("♡", "Like")
-                PostAction("○", "Comment")
-                PostAction("↗", "Share")
-                Text("▱", color = AcesColors.TextMuted, fontSize = 18.sp)
+                Row(Modifier.clickable {
+                    scope.launch {
+                        runCatching { repository.toggleLike(post.id) }
+                            .onSuccess { onRefresh() }
+                            .onFailure { actionError = it.message ?: "Could not update like." }
+                    }
+                }, verticalAlignment = Alignment.CenterVertically) {
+                    PostAction(if (post.isLiked) "♥" else "♡", "${post.likesCount} Like", if (post.isLiked) AcesColors.Pink else AcesColors.TextMuted)
+                }
+                Row(Modifier.clickable { showCommentDialog = true }, verticalAlignment = Alignment.CenterVertically) {
+                    PostAction("○", "${post.commentsCount} Comment")
+                }
+                Row(Modifier.clickable { actionError = "Post link sharing will be enabled with the deep-link feature." },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    PostAction("↗", "Share")
+                }
+                Text(
+                    if (post.isBookmarked) "▰" else "▱",
+                    color = if (post.isBookmarked) AcesColors.PurpleSoft else AcesColors.TextMuted,
+                    fontSize = 18.sp,
+                    modifier = Modifier.clickable {
+                        scope.launch {
+                            runCatching { repository.toggleBookmark(post.id) }
+                                .onSuccess { onRefresh() }
+                                .onFailure { actionError = it.message ?: "Could not save post." }
+                        }
+                    }
+                )
             }
+            actionError?.let { Text(it, color = Color(0xFFFDA4AF), fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp)) }
         }
     }
 }
 
 @Composable
-private fun PostAction(symbol: String, label: String) {
+private fun PostAction(symbol: String, label: String, tint: Color = AcesColors.TextMuted) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(symbol, color = AcesColors.TextMuted, fontSize = 16.sp)
+        Text(symbol, color = tint, fontSize = 16.sp)
         Spacer(Modifier.width(6.dp))
-        Text(label, color = AcesColors.TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = tint, fontSize = 10.sp, fontWeight = FontWeight.Medium)
     }
 }
