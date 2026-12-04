@@ -1,5 +1,23 @@
 package com.acesnetwork.feature.feed
 
+import com.acesnetwork.data.repository.MediaStorageRepository
+
+import com.acesnetwork.data.repository.StoryRecord
+
+import com.acesnetwork.data.repository.CommunityRepository
+
+import com.acesnetwork.data.repository.AccountProfile
+
+import androidx.compose.ui.platform.LocalContext
+
+import androidx.activity.result.contract.ActivityResultContracts
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+
+import android.net.Uri
+
+import android.content.Intent
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -56,14 +74,32 @@ private val Accent = AcesColors.PurpleBright
 private val CardShape = RoundedCornerShape(22.dp)
 
 @Composable
-fun FeedScreen(repository: FeedRepository) {
+fun FeedScreen(repository: FeedRepository, communityRepository: CommunityRepository, mediaRepository: MediaStorageRepository) {
     var posts by remember { mutableStateOf<List<FeedPost>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var showComposer by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     var isPublishing by remember { mutableStateOf(false) }
+    var stories by remember { mutableStateOf<List<StoryRecord>>(emptyList()) }
+    var profiles by remember { mutableStateOf<List<AccountProfile>>(emptyList()) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val storyPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: error("Could not read the selected image.")
+                val mimeType = context.contentResolver.getType(uri) ?: "image/jpeg"
+                val path = mediaRepository.uploadStoryMedia("story-${java.util.UUID.randomUUID()}.jpg", bytes, mimeType)
+                communityRepository.createStory(path, "New story highlight")
+                stories = communityRepository.loadActiveStories()
+                profiles = communityRepository.loadExploreProfiles()
+            } catch (exception: Exception) {
+                error = exception.message ?: "Story could not be uploaded."
+            }
+        }
+    }
 
     suspend fun refresh() {
         isLoading = true
@@ -77,7 +113,15 @@ fun FeedScreen(repository: FeedRepository) {
         }
     }
 
-    LaunchedEffect(repository) { refresh() }
+    LaunchedEffect(repository, communityRepository) {
+        refresh()
+        try {
+            stories = communityRepository.loadActiveStories()
+            profiles = communityRepository.loadExploreProfiles()
+        } catch (exception: Exception) {
+            error = exception.message ?: "Unable to load stories."
+        }
+    }
 
     if (showComposer) {
         AlertDialog(
@@ -156,7 +200,24 @@ fun FeedScreen(repository: FeedRepository) {
             }
         }
 
-        item { StoriesPreview(posts = posts) }
+        item {
+            StoriesPreview(
+                stories = stories,
+                profiles = profiles,
+                onAddStory = { storyPicker.launch("image/*") },
+                onOpenStory = { story ->
+                    scope.launch {
+                        runCatching {
+                            communityRepository.recordStoryView(story.id)
+                            mediaRepository.createTemporaryReadUrl("aces-story-media", story.objectPath)
+                        }.onSuccess { url ->
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                .onFailure { error = "Could not open this story." }
+                        }.onFailure { error = it.message ?: "Could not open this story." }
+                    }
+                }
+            )
+        }
 
         item {
             Surface(
@@ -293,7 +354,12 @@ fun FeedScreen(repository: FeedRepository) {
 }
 
 @Composable
-private fun StoriesPreview(posts: List<FeedPost>) {
+private fun StoriesPreview(
+    stories: List<StoryRecord>,
+    profiles: List<AccountProfile>,
+    onAddStory: () -> Unit,
+    onOpenStory: (StoryRecord) -> Unit
+) {
     Surface(
         color = Color(0x8C18181B),
         shape = CardShape,
@@ -311,10 +377,13 @@ private fun StoriesPreview(posts: List<FeedPost>) {
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(15.dp)
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(66.dp)) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.width(66.dp).clickable(onClick = onAddStory)
+                ) {
                     Box(
-                        Modifier.size(62.dp).border(1.dp, AcesColors.PurpleBright.copy(alpha = .8f),
-                            CircleShape).padding(4.dp).border(1.dp, AcesColors.Border, CircleShape)
+                        Modifier.size(62.dp).border(1.dp, AcesColors.PurpleBright.copy(alpha = .8f), CircleShape)
+                            .padding(4.dp).border(1.dp, AcesColors.Border, CircleShape)
                             .padding(4.dp).clip(CircleShape).background(Color(0xFF34204A)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -323,8 +392,15 @@ private fun StoriesPreview(posts: List<FeedPost>) {
                     Spacer(Modifier.height(6.dp))
                     Text("Your story", color = AcesColors.TextSecondary, fontSize = 9.sp)
                 }
-                posts.distinctBy { it.username ?: it.authorName }.take(8).forEach { post ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(66.dp)) {
+                stories.forEach { story ->
+                    val author = profiles.firstOrNull { it.id == story.authorId }
+                    val name = author?.username?.let { "@$it" }
+                        ?: author?.displayName?.takeIf { it.isNotBlank() }
+                        ?: "Aces member"
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.width(66.dp).clickable { onOpenStory(story) }
+                    ) {
                         Box(
                             Modifier.size(62.dp).background(
                                 Brush.linearGradient(listOf(AcesColors.PurpleBright, AcesColors.Pink, AcesColors.Indigo)),
@@ -333,14 +409,17 @@ private fun StoriesPreview(posts: List<FeedPost>) {
                                 .clip(CircleShape).background(Color(0xFF30233E)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(post.authorName.take(1).uppercase(), color = AcesColors.PurpleSoft,
+                            Text(name.take(1).uppercase(), color = AcesColors.PurpleSoft,
                                 fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text(post.username?.let { "@${it}" } ?: post.authorName,
-                            color = AcesColors.TextSecondary, fontSize = 9.sp, maxLines = 1)
+                        Text(name, color = AcesColors.TextSecondary, fontSize = 9.sp, maxLines = 1)
                     }
                 }
+            }
+            if (stories.isEmpty()) {
+                Spacer(Modifier.height(7.dp))
+                Text("Be the first to share a 24-hour highlight.", color = AcesColors.TextMuted, fontSize = 10.sp)
             }
         }
     }
