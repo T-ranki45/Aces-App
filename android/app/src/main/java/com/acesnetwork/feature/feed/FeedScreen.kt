@@ -63,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.acesnetwork.core.ui.theme.AcesColors
+import com.acesnetwork.core.ui.theme.CommunityIdentity
 import com.acesnetwork.data.repository.FeedPost
 import com.acesnetwork.data.repository.FeedRepository
 import kotlinx.coroutines.launch
@@ -74,7 +75,7 @@ private val Accent = AcesColors.PurpleBright
 private val CardShape = RoundedCornerShape(22.dp)
 
 @Composable
-fun FeedScreen(repository: FeedRepository, communityRepository: CommunityRepository, mediaRepository: MediaStorageRepository) {
+fun FeedScreen(repository: FeedRepository, communityRepository: CommunityRepository, mediaRepository: MediaStorageRepository, community: CommunityIdentity) {
     var posts by remember { mutableStateOf<List<FeedPost>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -168,7 +169,7 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF100C18), Ink), endY = 520f)
+            Brush.verticalGradient(listOf(community.ambient, Ink), endY = 620f)
         ),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -178,16 +179,16 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("✦", color = AcesColors.PurpleSoft, fontSize = 13.sp)
-                            Text("  ACES COMMUNITY", color = AcesColors.PurpleSoft, fontSize = 10.sp,
+                            Text(community.glyph, color = community.accent, fontSize = 13.sp)
+                            Text("  ${community.eyebrow}", color = community.accent, fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text("Your corner of the internet.", color = AcesColors.TextPrimary,
+                        Text(community.feedTitle, color = AcesColors.TextPrimary,
                             fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp,
                             maxLines = 2, lineHeight = 29.sp)
                         Spacer(Modifier.height(5.dp))
-                        Text("Catch up. Drop a thought. Find your people.", color = Muted,
+                        Text(community.tagline, color = Muted,
                             fontSize = 11.sp, lineHeight = 15.sp)
                     }
                     Surface(color = Color(0xFF14251F), shape = RoundedCornerShape(30.dp),
@@ -239,7 +240,7 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
                         }
                         Box(
                             Modifier.size(40.dp).clip(RoundedCornerShape(14.dp))
-                                .background(Brush.linearGradient(listOf(AcesColors.Purple, AcesColors.Indigo))),
+                                .background(Brush.linearGradient(listOf(community.accent, community.accent.copy(alpha = 0.62f)))),
                             contentAlignment = Alignment.Center
                         ) { Text("✦", color = Color.White, fontSize = 20.sp) }
                     }
