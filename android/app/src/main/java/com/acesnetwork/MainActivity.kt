@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
 import android.provider.Settings
+import android.widget.Toast
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -94,6 +95,7 @@ private val SoftBlue = AcesColors.Indigo
 
 class MainActivity : ComponentActivity() {
     private var activeDownloadId: Long = -1L
+    private var pendingUpdate: AppUpdate? = null
     private val updateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
@@ -114,21 +116,50 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun downloadUpdate(update: AppUpdate) {
+        pendingUpdate = update
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             return
         }
+        startPendingUpdateDownload()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()) {
+            if (pendingUpdate != null) startPendingUpdateDownload()
+        }
+    }
+
+    private fun startPendingUpdateDownload() {
+        val update = pendingUpdate ?: return
+        pendingUpdate = null
         activeDownloadId = AppUpdateManager.download(this, update)
+        Toast.makeText(this, "Downloading Aces Network " + update.version + "…", Toast.LENGTH_LONG).show()
     }
 
     private fun installDownloadedUpdate(downloadId: Long) {
         val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val apkUri = manager.getUriForDownloadedFile(downloadId) ?: return
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(apkUri, "application/vnd.android.package-archive")
+        val cursor = manager.query(DownloadManager.Query().setFilterById(downloadId))
+        val successful = cursor.use {
+            it.moveToFirst() && it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL
+        }
+        if (!successful) {
+            Toast.makeText(this, "Update download failed. Please try again.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val apkUri = manager.getUriForDownloadedFile(downloadId)
+        if (apkUri == null) {
+            Toast.makeText(this, "The update file could not be opened.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val intent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+            data = apkUri
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
         }
-        runCatching { startActivity(intent) }
+        runCatching { startActivity(intent) }.onFailure {
+            Toast.makeText(this, "Android couldn't start the installer. Please try again.", Toast.LENGTH_LONG).show()
+        }
     }
 
     override fun onDestroy() {
