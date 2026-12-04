@@ -33,10 +33,10 @@ import androidx.compose.ui.unit.sp
 import com.acesnetwork.data.repository.SupabaseAuthRepository
 import kotlinx.coroutines.launch
 
-private val AuthInk = Color(0xFF090B12)
-private val AuthPanel = Color(0xFF141824)
-private val AuthMuted = Color(0xFF9299AA)
-private val AuthAccent = Color(0xFF8B7CFF)
+private val AuthInk = com.acesnetwork.core.ui.theme.AcesColors.Background
+private val AuthPanel = com.acesnetwork.core.ui.theme.AcesColors.Surface
+private val AuthMuted = com.acesnetwork.core.ui.theme.AcesColors.TextSecondary
+private val AuthAccent = com.acesnetwork.core.ui.theme.AcesColors.PurpleBright
 
 @Composable
 fun AuthScreen(
