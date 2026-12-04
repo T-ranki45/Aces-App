@@ -157,8 +157,8 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
     }
     val tabs = listOf("Feed", "Servers", "Explore", "Chat", "Profile")
     MaterialTheme(colorScheme = darkColorScheme(
-        background = Ink, surface = Panel, primary = Accent,
-        secondary = SoftBlue, onBackground = Color.White, onSurface = Color.White
+        background = Ink, surface = Panel, primary = communityIdentity.accent,
+        secondary = communityIdentity.accentSoft, onBackground = Color.White, onSurface = Color.White
     )) {
         Surface(Modifier.fillMaxSize(), color = Ink) {
             if (showNotifications && communityRepository != null) {
@@ -204,7 +204,7 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                     modifier = Modifier.fillMaxWidth()
                         .background(
                             androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                listOf(Color(0xFF171020), Ink, Color(0xFF101522))
+                                listOf(communityIdentity.ambient, Ink, communityIdentity.surface)
                             )
                         )
                         .padding(horizontal = 16.dp, vertical = 7.dp)
@@ -213,7 +213,7 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                 ) {
                     Box(
                         Modifier.size(36.dp).clip(RoundedCornerShape(14.dp))
-                            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(AcesColors.Purple.copy(alpha = .28f), AcesColors.Indigo.copy(alpha = .18f)))),
+                            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(communityIdentity.accent.copy(alpha = .28f), communityIdentity.accentSoft.copy(alpha = .18f)))),
                         contentAlignment = Alignment.Center
                     ) {
                         Text("♠", color = Color(0xFFE9D5FF), fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -221,7 +221,7 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                     Text("  ACES", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.2.sp)
                     Surface(color = Color.White.copy(alpha = 0.035f), shape = RoundedCornerShape(30.dp),
                         modifier = Modifier.padding(start = 9.dp)) {
-                        Text("COMMUNITY", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                        Text(communityIdentity.worldName, color = communityIdentity.accentSoft, fontSize = 8.sp, fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
                     }
                     Spacer(Modifier.weight(1f))
@@ -231,7 +231,7 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                     Box(Modifier.size(36.dp).clip(CircleShape).background(Panel).clickable { if (isAuthenticated) showNotifications = true }, contentAlignment = Alignment.Center) {
                         Text("🔔", fontSize = 15.sp)
                     }
-                    Box(Modifier.size(36.dp).clip(CircleShape).background(Accent.copy(alpha = 0.2f)).clickable { selectedTab = 4 },
+                    Box(Modifier.size(36.dp).clip(CircleShape).background(communityIdentity.accent.copy(alpha = 0.2f)).clickable { selectedTab = 4 },
                         contentAlignment = Alignment.Center) {
                         Text("A", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
