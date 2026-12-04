@@ -9,6 +9,13 @@ import android.content.IntentFilter
 import android.net.Uri
 import android.provider.Settings
 import android.os.Build
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -221,7 +228,15 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when (selectedTab) {
+                    AnimatedContent(
+                        targetState = selectedTab,
+                        transitionSpec = {
+                            (fadeIn(tween(220)) + slideInHorizontally(tween(220)) { it / 18 }) togetherWith
+                                (fadeOut(tween(160)) + slideOutHorizontally(tween(160)) { -it / 24 })
+                        },
+                        label = "aces-tab-transition"
+                    ) { tab ->
+                        when (tab) {
                         0 -> if (supabaseClient != null && isAuthenticated) FeedScreen(
                             repository = remember(supabaseClient) { FeedRepository(supabaseClient) },
                             communityRepository = communityRepository!!,
@@ -251,7 +266,8 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                                 }
                             )
                         } else PlaceholderScreen("Profile")
-                        else -> PlaceholderScreen(tabs[selectedTab])
+                        else -> PlaceholderScreen(tabs[tab])
+                    }
                     }
                 }
                 NavigationBar(containerColor = Color(0xFF0D0D12), contentColor = Color.White,
