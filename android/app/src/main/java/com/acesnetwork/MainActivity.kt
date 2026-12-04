@@ -95,6 +95,9 @@ private val SoftBlue = AcesColors.Indigo
 class MainActivity : ComponentActivity() {
     private var activeDownloadId: Long = -1L
     private var pendingUpdate: AppUpdate? = null
+    private val updatePreferences by lazy {
+        getSharedPreferences("aces_app_updates", Context.MODE_PRIVATE)
+    }
     private val updateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
@@ -126,7 +129,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()) {
-            if (pendingUpdate != null) startPendingUpdateDownload()
+            if (pendingUpdate != null) {
+                startPendingUpdateDownload()
+                return
+            }
+            restoreActiveDownload()
         }
     }
 
@@ -134,24 +141,55 @@ class MainActivity : ComponentActivity() {
         val update = pendingUpdate ?: return
         pendingUpdate = null
         activeDownloadId = AppUpdateManager.download(this, update)
+        updatePreferences.edit().putLong("download_id", activeDownloadId).apply()
         Toast.makeText(this, "Downloading Aces Network " + update.version + "…", Toast.LENGTH_LONG).show()
     }
 
+    private fun restoreActiveDownload() {
+        val savedId = updatePreferences.getLong("download_id", -1L)
+        if (savedId < 0L) return
+        activeDownloadId = savedId
+        val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val cursor = manager.query(DownloadManager.Query().setFilterById(savedId))
+        val status = cursor.use {
+            if (!it.moveToFirst()) return@use DownloadManager.STATUS_FAILED
+            it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+        }
+        when (status) {
+            DownloadManager.STATUS_SUCCESSFUL -> installDownloadedUpdate(savedId)
+            DownloadManager.STATUS_FAILED -> {
+                clearSavedDownload()
+                Toast.makeText(this, "Update download failed. Please try again.", Toast.LENGTH_LONG).show()
+            }
+            // Pending, running and paused downloads are completed by the registered receiver.
+            else -> Unit
+        }
+    }
+
+    private fun clearSavedDownload() {
+        activeDownloadId = -1L
+        updatePreferences.edit().remove("download_id").apply()
+    }
+
     private fun installDownloadedUpdate(downloadId: Long) {
+        if (downloadId != activeDownloadId) return
         val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val cursor = manager.query(DownloadManager.Query().setFilterById(downloadId))
         val successful = cursor.use {
             it.moveToFirst() && it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL
         }
         if (!successful) {
+            clearSavedDownload()
             Toast.makeText(this, "Update download failed. Please try again.", Toast.LENGTH_LONG).show()
             return
         }
         val apkUri = manager.getUriForDownloadedFile(downloadId)
         if (apkUri == null) {
+            clearSavedDownload()
             Toast.makeText(this, "The update file could not be opened.", Toast.LENGTH_LONG).show()
             return
         }
+        clearSavedDownload()
         val intent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
             data = apkUri
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
