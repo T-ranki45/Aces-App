@@ -17,7 +17,15 @@ import { ToastContainer } from './components/ToastContainer';
 import { AuthView } from './components/AuthView';
 
 const MainLayout: React.FC = () => {
-  const { activeTab, isAuthenticated, isAuthLoading, activeDmThreadId } = useApp();
+  const { activeTab, isAuthenticated, isAuthLoading, activeDmThreadId, currentUser } = useApp();
+  const preference = currentUser?.preference || 'Gaming';
+  const communityTheme = ({
+    'Gaming': { key: 'gaming', accent: '#a78bfa', glow: 'rgba(124,58,237,.20)' },
+    'Developers': { key: 'developers', accent: '#4ade80', glow: 'rgba(34,197,94,.17)' },
+    'Crypto': { key: 'crypto', accent: '#fbbf24', glow: 'rgba(245,158,11,.17)' },
+    'Novels & Study': { key: 'reading', accent: '#f0b66d', glow: 'rgba(180,112,55,.18)' },
+    'Latest News': { key: 'news', accent: '#fb7185', glow: 'rgba(244,63,94,.18)' }
+  } as const)[preference as 'Gaming' | 'Developers' | 'Crypto' | 'Novels & Study' | 'Latest News'] || { key: 'gaming', accent: '#a78bfa', glow: 'rgba(124,58,237,.20)' };
   const isChatActive = activeTab === 'messages' && Boolean(activeDmThreadId);
 
   if (isAuthLoading) {
@@ -38,7 +46,7 @@ const MainLayout: React.FC = () => {
   }
 
   return (
-    <div className={`min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-display antialiased ${
+    <div data-community={communityTheme.key} style={{ '--community-accent': communityTheme.accent, '--community-glow': communityTheme.glow } as React.CSSProperties} className={`aces-community-theme min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-display antialiased ${
       isChatActive ? 'overflow-hidden h-[100dvh]' : ''
     }`}>
       {/* Sticky Navbar - Hidden on mobile during active chat to allow conversation full header prominence */}
