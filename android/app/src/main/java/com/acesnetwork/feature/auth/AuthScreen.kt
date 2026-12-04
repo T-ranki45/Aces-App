@@ -1,8 +1,17 @@
 package com.acesnetwork.feature.auth
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +66,7 @@ fun AuthScreen(
     var isResettingPassword by remember { mutableStateOf(false) }
     var isBusy by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<String?>(null) }
+    var selectedInterest by remember { mutableStateOf("Gaming") }
     val scope = rememberCoroutineScope()
 
     Box(
@@ -140,6 +151,54 @@ fun AuthScreen(
                         visualTransformation = PasswordVisualTransformation()
                     )
 
+                    AnimatedVisibility(
+                        visible = isCreatingAccount,
+                        enter = fadeIn() + slideInVertically(initialOffsetY = { it / 5 })
+                    ) {
+                        Column(Modifier.fillMaxWidth().animateContentSize(),
+                            verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("PICK YOUR COMMUNITY", color = AuthAccent, fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                                Text("Choose the hub that feels like you. Explore the others anytime.",
+                                    color = AuthMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                            }
+                            val interests = listOf(
+                                Triple("Gaming", "🎮", "Games, squads & esports"),
+                                Triple("Developers", "💻", "Code, tech & building"),
+                                Triple("Crypto", "₿", "Web3 & digital culture"),
+                                Triple("Novels & Study", "📚", "Stories, books & learning"),
+                                Triple("Latest News", "🗞️", "What's happening now")
+                            )
+                            interests.chunked(2).forEach { group ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    group.forEach { item ->
+                                        val selected = selectedInterest == item.first
+                                        val bg by animateColorAsState(if (selected) Color(0xFF302044) else Color(0xFF17151D), label = "interest-bg")
+                                        val border by animateColorAsState(if (selected) AuthAccent else AcesColors.Border, label = "interest-border")
+                                        val scale by animateFloatAsState(if (selected) 1f else .98f,
+                                            animationSpec = spring(dampingRatio = .72f, stiffness = 420f), label = "interest-scale")
+                                        Surface(color = bg, shape = RoundedCornerShape(17.dp),
+                                            modifier = Modifier.weight(1f).scale(scale)
+                                                .border(if (selected) 1.5.dp else 1.dp, border, RoundedCornerShape(17.dp))
+                                                .clickable { selectedInterest = item.first }) {
+                                            Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(item.second, fontSize = 19.sp)
+                                                    Spacer(Modifier.weight(1f))
+                                                    if (selected) Text("✓", color = AcesColors.PurpleSoft, fontWeight = FontWeight.Black)
+                                                }
+                                                Text(item.first, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                Text(item.third, color = AuthMuted, fontSize = 9.sp, lineHeight = 12.sp)
+                                            }
+                                        }
+                                    }
+                                    if (group.size == 1) Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+
                     feedback?.let {
                         Surface(color = Color(0x221F9D68), shape = RoundedCornerShape(12.dp)) {
                             Text(it, color = Color(0xFFB8F2D0), fontSize = 11.sp,
@@ -159,7 +218,7 @@ fun AuthScreen(
                                             feedback = "If an account exists for that email, password reset instructions have been sent."
                                         }
                                         isCreatingAccount -> {
-                                            repository.signUp(email, password)
+                                            repository.signUp(email, password, selectedInterest)
                                             feedback = "Check your inbox to confirm your email, then sign in here."
                                         }
                                         else -> {
