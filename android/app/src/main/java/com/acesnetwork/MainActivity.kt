@@ -23,6 +23,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.weight
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -175,11 +179,20 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                     repository = remember(supabaseClient) { SupabaseAuthRepository(supabaseClient) },
                     onAuthenticated = { isAuthenticated = true }
                 )
-            } else Column(Modifier.fillMaxSize()) {
+            } else Column(
+                Modifier.fillMaxSize()
+                    .background(Ink)
+                    .windowInsetsPadding(WindowInsets.statusBars)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth()
-                        .background(Ink)
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .background(
+                            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                listOf(Color(0xFF171020), Ink, Color(0xFF101522))
+                            )
+                        )
+                        .padding(horizontal = 16.dp, vertical = 7.dp)
+                        .heightIn(min = 52.dp, max = 58.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
@@ -207,37 +220,39 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                         Text("A", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                when (selectedTab) {
-                    0 -> if (supabaseClient != null && isAuthenticated) FeedScreen(
-                        repository = remember(supabaseClient) { FeedRepository(supabaseClient) },
-                        communityRepository = communityRepository!!,
-                        mediaRepository = remember(supabaseClient) { MediaStorageRepository(supabaseClient) }
-                    ) else HomeScreen()
-                    1 -> if (supabaseClient != null && isAuthenticated) ServersScreen(communityRepository!!) else PlaceholderScreen("Servers")
-                    2 -> if (supabaseClient != null && isAuthenticated) ExploreScreen(communityRepository!!) else PlaceholderScreen("Explore")
-                    3 -> if (supabaseClient != null && isAuthenticated && session?.user?.id != null) {
-                        MessagesScreen(
-                            repository = remember(supabaseClient) { MessagesRepository(supabaseClient) },
-                            currentUserId = session.user!!.id
-                        )
-                    } else PlaceholderScreen("Messages")
-                    4 -> if (supabaseClient != null && isAuthenticated && session?.user?.id != null) {
-                        ProfileScreen(
-                            repository = remember(supabaseClient) { ProfileRepository(supabaseClient) },
-                            userId = session.user!!.id,
-                            email = session.user?.email.orEmpty(),
-                            onSignOut = {
-                                scope.launch {
-                                    try {
-                                        supabaseClient.auth.signOut()
-                                        isAuthenticated = false
-                                        selectedTab = 0
-                                    } catch (_: Exception) { }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when (selectedTab) {
+                        0 -> if (supabaseClient != null && isAuthenticated) FeedScreen(
+                            repository = remember(supabaseClient) { FeedRepository(supabaseClient) },
+                            communityRepository = communityRepository!!,
+                            mediaRepository = remember(supabaseClient) { MediaStorageRepository(supabaseClient) }
+                        ) else HomeScreen()
+                        1 -> if (supabaseClient != null && isAuthenticated) ServersScreen(communityRepository!!) else PlaceholderScreen("Servers")
+                        2 -> if (supabaseClient != null && isAuthenticated) ExploreScreen(communityRepository!!) else PlaceholderScreen("Explore")
+                        3 -> if (supabaseClient != null && isAuthenticated && session?.user?.id != null) {
+                            MessagesScreen(
+                                repository = remember(supabaseClient) { MessagesRepository(supabaseClient) },
+                                currentUserId = session.user!!.id
+                            )
+                        } else PlaceholderScreen("Messages")
+                        4 -> if (supabaseClient != null && isAuthenticated && session?.user?.id != null) {
+                            ProfileScreen(
+                                repository = remember(supabaseClient) { ProfileRepository(supabaseClient) },
+                                userId = session.user!!.id,
+                                email = session.user?.email.orEmpty(),
+                                onSignOut = {
+                                    scope.launch {
+                                        try {
+                                            supabaseClient.auth.signOut()
+                                            isAuthenticated = false
+                                            selectedTab = 0
+                                        } catch (_: Exception) { }
+                                    }
                                 }
-                            }
-                        )
-                    } else PlaceholderScreen("Profile")
-                    else -> PlaceholderScreen(tabs[selectedTab])
+                            )
+                        } else PlaceholderScreen("Profile")
+                        else -> PlaceholderScreen(tabs[selectedTab])
+                    }
                 }
                 NavigationBar(containerColor = Color(0xFF0D0D12), contentColor = Color.White,
                     tonalElevation = 0.dp) {
