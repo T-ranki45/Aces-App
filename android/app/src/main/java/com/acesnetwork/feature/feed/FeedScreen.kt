@@ -170,7 +170,7 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
         modifier = Modifier.fillMaxSize().background(
             Brush.verticalGradient(listOf(Color(0xFF100C18), Ink), endY = 520f)
         ),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 30.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -183,17 +183,20 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
                                 fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text("Your daily pulse", color = AcesColors.TextPrimary, fontSize = 27.sp,
-                            fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.7).sp)
-                        Spacer(Modifier.height(4.dp))
-                        Text("Stories and conversations from your people.", color = Muted, fontSize = 12.sp)
+                        Text("Your corner of the internet.", color = AcesColors.TextPrimary,
+                            fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp,
+                            maxLines = 2, lineHeight = 29.sp)
+                        Spacer(Modifier.height(5.dp))
+                        Text("Catch up. Drop a thought. Find your people.", color = Muted,
+                            fontSize = 11.sp, lineHeight = 15.sp)
                     }
-                    Surface(color = Color(0xFF14251F), shape = RoundedCornerShape(30.dp)) {
+                    Surface(color = Color(0xFF14251F), shape = RoundedCornerShape(30.dp),
+                        modifier = Modifier.padding(start = 8.dp)) {
                         Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(6.dp).clip(CircleShape).background(AcesColors.Emerald))
-                            Text("  Live community", color = Color(0xFF9AE6C2), fontSize = 9.sp,
-                                fontWeight = FontWeight.SemiBold)
+                            Text("  LIVE", color = Color(0xFF9AE6C2), fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold, letterSpacing = .8.sp)
                         }
                     }
                 }
@@ -285,19 +288,23 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
         item {
             Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Latest posts", color = AcesColors.TextPrimary, fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("The timeline", color = AcesColors.TextPrimary, fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                     Text("${posts.size} ${if (posts.size == 1) "post" else "posts"}",
                         color = AcesColors.TextMuted, fontSize = 10.sp)
                 }
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FeedFilterChip("For you", selected = true)
-                    FeedFilterChip("Following")
-                    FeedFilterChip("Media & code")
-                    FeedFilterChip("VIP creators")
+                    Surface(color = Color(0x269333EA), shape = RoundedCornerShape(30.dp),
+                        modifier = Modifier.border(1.dp, Color(0x669333EA), RoundedCornerShape(30.dp))) {
+                        Text("✦  FOR YOU", color = AcesColors.PurpleSoft, fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text("Fresh from your community", color = AcesColors.TextMuted, fontSize = 10.sp)
                 }
             }
         }
