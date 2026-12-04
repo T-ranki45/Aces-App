@@ -1093,73 +1093,54 @@ export const AuthView: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-bold uppercase text-zinc-400">COMMUNITY HUB PREFERENCE</label>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedPreference('Gaming')}
-                      className={`p-2.5 rounded-xl text-center border transition-all cursor-pointer ${
-                        selectedPreference === 'Gaming'
-                          ? 'border-red-500 bg-red-950/40 text-red-300 font-bold'
-                          : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
-                      }`}
-                    >
-                      <Gamepad2 className="w-5 h-5 mx-auto mb-1 text-red-400" />
-                      <p className="text-xs font-bold">Gaming</p>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSelectedPreference('Developers')}
-                      className={`p-2.5 rounded-xl text-center border transition-all cursor-pointer ${
-                        selectedPreference === 'Developers'
-                          ? 'border-purple-500 bg-purple-950/40 text-purple-300 font-bold'
-                          : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
-                      }`}
-                    >
-                      <Code className="w-5 h-5 mx-auto mb-1 text-purple-400" />
-                      <p className="text-xs font-bold">Developers</p>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSelectedPreference('Crypto')}
-                      className={`p-2.5 rounded-xl text-center border transition-all cursor-pointer ${
-                        selectedPreference === 'Crypto'
-                          ? 'border-amber-500 bg-amber-950/40 text-amber-300 font-bold'
-                          : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
-                      }`}
-                    >
-                      <Coins className="w-5 h-5 mx-auto mb-1 text-amber-400" />
-                      <p className="text-xs font-bold">Crypto</p>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSelectedPreference('Novels & Study')}
-                      className={`p-2.5 rounded-xl text-center border transition-all cursor-pointer ${
-                        selectedPreference === 'Novels & Study'
-                          ? 'border-emerald-500 bg-emerald-950/40 text-emerald-300 font-bold'
-                          : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
-                      }`}
-                    >
-                      <BookOpen className="w-5 h-5 mx-auto mb-1 text-emerald-400" />
-                      <p className="text-xs font-bold">Novels & Study</p>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSelectedPreference('Latest News')}
-                      className={`p-2.5 rounded-xl text-center border transition-all cursor-pointer ${
-                        selectedPreference === 'Latest News'
-                          ? 'border-cyan-500 bg-cyan-950/40 text-cyan-300 font-bold'
-                          : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
-                      }`}
-                    >
-                      <Newspaper className="w-5 h-5 mx-auto mb-1 text-cyan-400" />
-                      <p className="text-xs font-bold">News</p>
-                    </button>
+                <div className="space-y-3 rounded-2xl border border-violet-400/15 bg-gradient-to-br from-violet-500/[0.08] via-zinc-900/70 to-indigo-500/[0.06] p-4 sm:p-5">
+                  <div className="flex items-end justify-between gap-3">
+                    <div>
+                      <label className="block text-[11px] font-black uppercase tracking-[0.18em] text-violet-200">PICK YOUR COMMUNITY</label>
+                      <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">Choose the hub that feels like you. You can explore the others anytime.</p>
+                    </div>
+                    <span className="shrink-0 rounded-full border border-violet-400/20 bg-violet-400/10 px-2.5 py-1 text-[9px] font-bold text-violet-200">YOUR SPACE</span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {[
+                      { id: 'Gaming', icon: Gamepad2, subtitle: 'Games, squads & esports', tone: 'red' },
+                      { id: 'Developers', icon: Code, subtitle: 'Code, tech & building', tone: 'purple' },
+                      { id: 'Crypto', icon: Coins, subtitle: 'Web3 & digital culture', tone: 'amber' },
+                      { id: 'Novels & Study', icon: BookOpen, subtitle: 'Stories, books & learning', tone: 'emerald' },
+                      { id: 'Latest News', icon: Newspaper, subtitle: "What's happening now", tone: 'cyan' }
+                    ].map(({ id, icon: Icon, subtitle, tone }) => {
+                      const active = selectedPreference === id;
+                      const tones: Record<string, string> = {
+                        red: 'text-rose-300 border-rose-400/60 bg-rose-500/10',
+                        purple: 'text-violet-300 border-violet-400/60 bg-violet-500/10',
+                        amber: 'text-amber-300 border-amber-400/60 bg-amber-500/10',
+                        emerald: 'text-emerald-300 border-emerald-400/60 bg-emerald-500/10',
+                        cyan: 'text-cyan-300 border-cyan-400/60 bg-cyan-500/10'
+                      };
+                      return (
+                        <motion.button
+                          key={id}
+                          type="button"
+                          whileTap={{ scale: 0.97 }}
+                          animate={{ y: active ? -2 : 0 }}
+                          transition={{ type: 'spring', stiffness: 420, damping: 25 }}
+                          onClick={() => setSelectedPreference(id as typeof selectedPreference)}
+                          aria-pressed={active}
+                          className={`relative min-h-[112px] rounded-2xl border p-3 text-left transition-colors duration-200 ${active ? tones[tone] : 'border-white/[0.08] bg-zinc-950/70 text-zinc-300 hover:border-white/20'}`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${active ? 'bg-white/10' : 'bg-white/[0.05]'}`}>
+                              <Icon className="h-5 w-5" />
+                            </span>
+                            <span className={`flex h-5 w-5 items-center justify-center rounded-full border text-[10px] ${active ? 'border-current bg-white/10' : 'border-zinc-700 text-transparent'}`}>
+                              <Check className="h-3 w-3 stroke-[3]" />
+                            </span>
+                          </div>
+                          <p className="mt-3 text-xs font-extrabold">{id}</p>
+                          <p className="mt-1 text-[10px] leading-snug text-zinc-500">{subtitle}</p>
+                        </motion.button>
+                      );
+                    })}
                   </div>
                 </div>
 
