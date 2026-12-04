@@ -68,7 +68,11 @@ object AppUpdateManager {
             .setDescription("Downloading version ${update.version}")
             .setMimeType("application/vnd.android.package-archive")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, APK_FILE_NAME)
+            .setDestinationInExternalFilesDir(
+                context,
+                Environment.DIRECTORY_DOWNLOADS,
+                "aces-network-update-${update.version.replace(Regex("[^A-Za-z0-9._-]"), "_")}.apk"
+            )
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(false)
 
