@@ -462,6 +462,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           .eq('id', currentUserId)
           .maybeSingle();
         if (error) throw error;
+        const { data: authData } = await client.auth.getUser();
         if (!active || !data) return;
         const sharedUser: User = {
           id: data.id,
@@ -475,7 +476,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           isVip: false, isVerified: false, title: 'Aces Creator',
           followersCount: 0, followingCount: 0, status: 'online',
           statusMessage: 'Joined Aces Network', role: 'Creator', badges: ['Creator'],
-          preference: 'Gaming', preferenceEnabled: true
+          preference: authData.user?.user_metadata?.preference || 'Gaming', preferenceEnabled: true
         };
         setUsers(previous => [sharedUser, ...previous.filter(user => user.id !== sharedUser.id)]);
         setIsProfileSetupRequired(!data.username);
@@ -682,9 +683,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const { error: profileError } = await client.from('profiles').update({
         display_name: profileData.name?.trim() || 'Aces Creator',
         bio: profileData.bio?.trim() || '',
-        avatar_path: profileData.avatar || null,
-        preference: profileData.preference || 'Gaming',
-        preference_enabled: true
+        avatar_path: profileData.avatar || null
       }).eq('id', data.user.id);
       if (profileError) throw profileError;
       setCurrentUserId(data.user.id);
@@ -769,9 +768,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const { error: profileError } = await client.from('profiles').update({
       display_name: profileData.name?.trim() || metadata.name || 'Aces Creator',
       bio: profileData.bio?.trim() || metadata.bio || '',
-      avatar_path: profileData.avatar || metadata.avatar_path || null,
-      preference: profileData.preference || metadata.preference || 'Gaming',
-      preference_enabled: true
+      avatar_path: profileData.avatar || metadata.avatar_path || null
     }).eq('id', user.id);
     if (profileError) throw profileError;
     setCurrentUserId(user.id);
