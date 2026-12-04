@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -125,6 +127,8 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
     val supabaseClient = remember { SupabaseClientProvider.createClient() }
     var isAuthenticated by remember { mutableStateOf(supabaseClient?.auth?.currentSessionOrNull() != null) }
     var selectedTab by remember { mutableIntStateOf(0) }
+    var showNotifications by remember { mutableStateOf(false) }
+    val communityRepository = remember(supabaseClient) { supabaseClient?.let { CommunityRepository(it) } }
     val scope = rememberCoroutineScope()
     var availableUpdate by remember { mutableStateOf<AppUpdate?>(null) }
     var updateStatus by remember { mutableStateOf<String?>(null) }
@@ -136,6 +140,9 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
         secondary = SoftBlue, onBackground = Color.White, onSurface = Color.White
     )) {
         Surface(Modifier.fillMaxSize(), color = Ink) {
+            if (showNotifications && communityRepository != null) {
+                NotificationsDialog(repository = communityRepository, onDismiss = { showNotifications = false })
+            }
             availableUpdate?.let { update ->
                 AlertDialog(
                     onDismissRequest = { availableUpdate = null },
@@ -188,7 +195,7 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                             letterSpacing = 1.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
                     }
                     Spacer(Modifier.weight(1f))
-                    Box(Modifier.size(36.dp).clip(CircleShape).background(Panel), contentAlignment = Alignment.Center) { Text("⌕", color = Muted, fontSize = 22.sp) }
+                    Box(Modifier.size(36.dp).clip(CircleShape).background(Panel).clickable { if (isAuthenticated) showNotifications = true }, contentAlignment = Alignment.Center) { Text("♧", color = Muted, fontSize = 20.sp) }
                     Box(Modifier.size(36.dp).clip(CircleShape).background(Accent.copy(alpha = 0.2f)),
                         contentAlignment = Alignment.Center) {
                         Text("A", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -196,8 +203,8 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                 }
                 when (selectedTab) {
                     0 -> if (supabaseClient != null && isAuthenticated) FeedScreen(remember(supabaseClient) { FeedRepository(supabaseClient) }) else HomeScreen()
-                    1 -> if (supabaseClient != null && isAuthenticated) ServersScreen(remember(supabaseClient) { CommunityRepository(supabaseClient) }) else PlaceholderScreen("Servers")
-                    2 -> if (supabaseClient != null && isAuthenticated) ExploreScreen(remember(supabaseClient) { CommunityRepository(supabaseClient) }) else PlaceholderScreen("Explore")
+                    1 -> if (supabaseClient != null && isAuthenticated) ServersScreen(communityRepository!!) else PlaceholderScreen("Servers")
+                    2 -> if (supabaseClient != null && isAuthenticated) ExploreScreen(communityRepository!!) else PlaceholderScreen("Explore")
                     3 -> if (supabaseClient != null && isAuthenticated && session?.user?.id != null) {
                         MessagesScreen(
                             repository = remember(supabaseClient) { MessagesRepository(supabaseClient) },
@@ -464,4 +471,96 @@ private fun PlaceholderScreen(title: String) {
             Text("This native section is being built.", color = Muted, fontSize = 13.sp)
         }
     }
+}
+
+
+@Composable
+private fun NotificationsDialog(
+    repository: CommunityRepository,
+    onDismiss: () -> Unit
+) {
+    var notifications by remember { mutableStateOf<List<com.acesnetwork.data.repository.NotificationRecord>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    suspend fun refresh() {
+        loading = true
+        error = null
+        try {
+            notifications = repository.loadNotifications()
+        } catch (exception: Exception) {
+            error = exception.message ?: "Could not load notifications."
+        } finally {
+            loading = false
+        }
+    }
+
+    LaunchedEffect(repository) { refresh() }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = AcesColors.SurfaceRaised,
+        title = {
+            Column {
+                Text("Notifications", color = AcesColors.TextPrimary, fontWeight = FontWeight.Bold)
+                Text("Updates from your ACES community", color = AcesColors.TextSecondary, fontSize = 11.sp)
+            }
+        },
+        text = {
+            Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                if (loading) {
+                    Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.CircularProgressIndicator(color = AcesColors.PurpleBright)
+                    }
+                } else if (notifications.isEmpty()) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("✦", color = AcesColors.PurpleSoft, fontSize = 24.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Text("You're all caught up", color = AcesColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                        Text("New activity will appear here.", color = AcesColors.TextSecondary, fontSize = 11.sp)
+                    }
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(notifications, key = { it.id }) { item ->
+                            Surface(
+                                color = if (item.readAt == null) Color(0xFF292038) else AcesColors.Surface,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    if (item.readAt == null) {
+                                        scope.launch {
+                                            runCatching { repository.markNotificationRead(item.id) }
+                                                .onSuccess { refresh() }
+                                                .onFailure { error = it.message }
+                                        }
+                                    }
+                                }
+                            ) {
+                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(34.dp).clip(CircleShape).background(AcesColors.Purple.copy(alpha = .22f)),
+                                        contentAlignment = Alignment.Center) {
+                                        Text("✦", color = AcesColors.PurpleSoft, fontSize = 15.sp)
+                                    }
+                                    Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                        Text(
+                                            item.notificationType.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                                            color = AcesColors.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp
+                                        )
+                                        Text("A new update from your network", color = AcesColors.TextSecondary, fontSize = 10.sp)
+                                    }
+                                    if (item.readAt == null) {
+                                        Box(Modifier.size(7.dp).clip(CircleShape).background(AcesColors.PurpleBright))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                error?.let { Text(it, color = Color(0xFFFDA4AF), fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp)) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close", color = AcesColors.PurpleSoft) }
+        }
+    )
 }
