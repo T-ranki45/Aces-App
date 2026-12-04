@@ -1,6 +1,7 @@
 package com.acesnetwork.feature.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,12 +31,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.acesnetwork.core.ui.theme.AcesColors
 import com.acesnetwork.data.repository.ProfileRepository
 import kotlinx.coroutines.launch
 
-private val ProfilePanel = Color(0xFF141824)
-private val ProfileMuted = Color(0xFF9299AA)
-private val ProfileAccent = Color(0xFF8B7CFF)
+private val ProfilePanel = AcesColors.Surface
+private val ProfileMuted = AcesColors.TextSecondary
+private val ProfileAccent = AcesColors.PurpleBright
 
 @Composable
 fun ProfileScreen(
@@ -68,7 +70,7 @@ fun ProfileScreen(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF090B12)).padding(horizontal = 22.dp, vertical = 18.dp),
+        modifier = Modifier.fillMaxSize().background(AcesColors.Background).padding(horizontal = 22.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text("YOUR ACCOUNT", color = ProfileAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
@@ -78,7 +80,7 @@ fun ProfileScreen(
         if (isLoading) {
             CircularProgressIndicator(color = ProfileAccent)
         } else {
-            Surface(color = ProfilePanel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(color = ProfilePanel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, RoundedCornerShape(22.dp))) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(color = ProfileAccent.copy(alpha = .22f), shape = CircleShape) {
