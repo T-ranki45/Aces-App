@@ -1,27 +1,37 @@
 # Aces Network Android updates
 
-Aces Network checks the public GitHub Releases endpoint when the Android app starts. If a newer stable release contains the `aces-network-update.apk` asset, the app presents an update dialog with the release notes.
-
-## Publishing an update
-
-1. Keep the Android application ID as `com.acesnetwork`.
-2. Increase the release version by creating a new tag, for example `v0.1.1` after `v0.1.0`.
-3. Push the tag. The `Publish signed Aces Network Android release` workflow builds a signed release APK and attaches it to the GitHub Release as `aces-network-update.apk`.
-4. Users opening Aces Network on an older version will be offered the update inside the app. Android displays its normal package installer to confirm installation.
+Aces Network checks the latest public GitHub Release when the app opens. When a newer stable release includes the `aces-network-update.apk` asset, the app offers an in-app update. Tapping **Download & install** downloads the APK, then opens Android's installer. Android requires the user to approve the installation.
 
 ## One-time signing setup
 
-The release workflow requires these GitHub Actions repository secrets:
+All distributable APKs must use the same signing certificate and the same application ID (`com.acesnetwork`). The CI debug APK and production release APK are both signed with the permanent Aces Network key. This is what lets Android update the installed app instead of reporting a package/signature conflict.
 
-- `ANDROID_KEYSTORE_BASE64`
-- `ANDROID_KEYSTORE_PASSWORD`
-- `ANDROID_KEY_ALIAS`
-- `ANDROID_KEY_PASSWORD`
+Add these four repository Actions secrets under **Settings → Secrets and variables → Actions → New repository secret**:
 
-Use one private keystore for the lifetime of this app and keep a secure backup. Every future update must be signed with the same signing certificate as the installed release. Never commit the keystore or passwords to the repository.
+- `ANDROID_KEYSTORE_BASE64`: Base64 text of the private `aces-network-release.jks` keystore.
+- `ANDROID_KEYSTORE_PASSWORD`: keystore password.
+- `ANDROID_KEY_ALIAS`: `acesnetwork`.
+- `ANDROID_KEY_PASSWORD`: key password.
 
-## Important: debug APKs
+Keep the keystore and both passwords private and backed up. Never commit them to the repository. Losing the keystore means Android will reject future updates signed with a different key.
 
-The CI debug APK uses the separate `.debug` application ID and is not the install base for the public release updater. The first install intended to receive in-app updates must be the signed release APK produced by the release workflow. Android will ask the user to approve installation; the app cannot silently replace itself.
+## Building test APKs
 
-The app downloads the release APK using Android DownloadManager, checks that the download completed, and launches Android's package installer. If the user has not allowed installs for Aces Network, the app opens Android's per-app install permission screen and resumes the pending download after returning.
+Pushing Android changes to `feat/native-android-foundation` triggers the signed debug APK workflow. The artifact is named `aces-network-android-apk`. It uses the same application ID and signing identity as production, so it can be installed over previous CI builds and can later be upgraded to a release built from the same commit.
+
+## Publishing an in-app update
+
+1. Create and push a new version tag on the commit you want to release, for example `v0.1.1`.
+2. The release workflow builds a signed APK with the same permanent key.
+3. It publishes the APK to the GitHub Release using the exact asset name `aces-network-update.apk`.
+4. Older app versions detect that release and offer the in-app update.
+
+Use increasing version tags (for example `v0.1.1`, then `v0.1.2`). The workflows derive Android version codes from the tagged commit so releases remain installable over their matching test builds.
+
+## Android's installation permission
+
+The first in-app update may open Android's **Install unknown apps** settings for Aces Network. Enable **Allow from this source**, return to Aces Network, and tap **Download & install** again if the download did not automatically resume. Android will still show its normal confirmation screen. Android does not allow ordinary apps to silently install APK updates.
+
+## Existing installations
+
+The old CI debug APKs were signed with temporary runner-generated keys and used a separate debug application ID. Android cannot update those installations with this permanent signing identity. The transition may require uninstalling the old app once and installing the new signed APK. The Supabase account and server-side content are not deleted by uninstalling, but the local login session and app-local settings may need to be set up again.
