@@ -280,6 +280,39 @@ fun ServersScreen(repository: CommunityRepository) {
             }) { Text("All servers", color = AcesColors.PurpleSoft, fontSize = 10.sp) }
         }
         Spacer(Modifier.height(16.dp))
+        if (selectedServer == null) {
+            Surface(
+                color = Color.Transparent,
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Purple.copy(alpha = .32f), RoundedCornerShape(22.dp))
+            ) {
+                Row(
+                    Modifier.background(Brush.linearGradient(listOf(Color(0xFF25143A), Color(0xFF17172A), Color(0xFF111827))))
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("FIND YOUR SPACE", color = AcesColors.PurpleSoft, fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        Spacer(Modifier.height(5.dp))
+                        Text("Better together.", color = Color.White, fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold)
+                        Spacer(Modifier.height(3.dp))
+                        Text("Join conversations built around what you love.", color = Color(0xFFD1C4E9),
+                            fontSize = 10.sp)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(servers.size.toString(), color = Color.White, fontSize = 21.sp,
+                            fontWeight = FontWeight.ExtraBold)
+                        Text("SPACES", color = Color(0xFFB9A6D8), fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Spacer(Modifier.height(6.dp))
+                        Text("${joinedIds.size} joined", color = Color(0xFFD8B4FE), fontSize = 9.sp)
+                    }
+                }
+            }
+            Spacer(Modifier.height(13.dp))
+        }
         error?.let { Text(it, color = Color(0xFFFDA4AF), fontSize = 11.sp) }
 
         when {
