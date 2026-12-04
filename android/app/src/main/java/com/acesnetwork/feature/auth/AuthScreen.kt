@@ -115,11 +115,20 @@ fun AuthScreen(
             )
         }
 
+        // The dimensional orb is now a low-opacity backdrop, not a layout section.
+        // It sits behind the form and never pushes the login content down.
+        AuthHeroOrb(
+            Modifier.align(Alignment.TopEnd)
+                .padding(top = 52.dp, end = 2.dp)
+                .size(226.dp)
+                .graphicsLayer { alpha = 0.27f }
+        )
+
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp, vertical = 22.dp),
+                .padding(horizontal = 22.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Top
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp),
@@ -138,8 +147,7 @@ fun AuthScreen(
                         fontWeight = FontWeight.ExtraBold, letterSpacing = 2.2.sp)
                 }
 
-                Spacer(Modifier.height(7.dp))
-                AuthHeroOrb()
+                Spacer(Modifier.height(15.dp))
                 Text(
                     text = when {
                         isResettingPassword -> "A fresh start."
@@ -478,7 +486,7 @@ private fun rememberDeviceTilt(): Pair<Float, Float> {
 }
 
 @Composable
-private fun AuthHeroOrb() {
+private fun AuthHeroOrb(modifier: Modifier = Modifier.size(226.dp)) {
     val (tiltX, tiltY) = rememberDeviceTilt()
     val motion = rememberInfiniteTransition(label = "auth-3d-orb")
     val orbit by motion.animateFloat(
@@ -497,8 +505,7 @@ private fun AuthHeroOrb() {
         label = "orb-idle-float"
     )
     Canvas(
-        modifier = Modifier.fillMaxWidth().height(210.dp)
-            .graphicsLayer {
+        modifier = modifier.graphicsLayer {
                 rotationX = 5f + tiltY * 10f
                 rotationY = tiltX * 12f
                 translationX = tiltX * 9.dp.toPx()
