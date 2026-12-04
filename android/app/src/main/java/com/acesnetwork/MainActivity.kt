@@ -59,6 +59,7 @@ import com.acesnetwork.feature.profile.ProfileScreen
 import com.acesnetwork.data.repository.MessagesRepository
 import com.acesnetwork.feature.messages.MessagesScreen
 import com.acesnetwork.data.repository.CommunityRepository
+import com.acesnetwork.data.repository.MediaStorageRepository
 import com.acesnetwork.feature.community.ExploreScreen
 import com.acesnetwork.feature.community.ServersScreen
 import androidx.compose.runtime.rememberCoroutineScope
@@ -202,7 +203,11 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                     }
                 }
                 when (selectedTab) {
-                    0 -> if (supabaseClient != null && isAuthenticated) FeedScreen(remember(supabaseClient) { FeedRepository(supabaseClient) }) else HomeScreen()
+                    0 -> if (supabaseClient != null && isAuthenticated) FeedScreen(
+                        repository = remember(supabaseClient) { FeedRepository(supabaseClient) },
+                        communityRepository = communityRepository!!,
+                        mediaRepository = remember(supabaseClient) { MediaStorageRepository(supabaseClient) }
+                    ) else HomeScreen()
                     1 -> if (supabaseClient != null && isAuthenticated) ServersScreen(communityRepository!!) else PlaceholderScreen("Servers")
                     2 -> if (supabaseClient != null && isAuthenticated) ExploreScreen(communityRepository!!) else PlaceholderScreen("Explore")
                     3 -> if (supabaseClient != null && isAuthenticated && session?.user?.id != null) {
