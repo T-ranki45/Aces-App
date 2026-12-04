@@ -59,6 +59,9 @@ import androidx.compose.runtime.setValue
 import io.github.jan.supabase.auth.auth
 import com.acesnetwork.core.network.SupabaseClientProvider
 import com.acesnetwork.core.ui.theme.AcesColors
+import com.acesnetwork.core.ui.theme.CommunityIdentity
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import com.acesnetwork.core.update.AppUpdate
 import com.acesnetwork.core.update.AppUpdateManager
 import com.acesnetwork.data.repository.SupabaseAuthRepository
@@ -146,6 +149,12 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
     var updateStatus by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { availableUpdate = runCatching { AppUpdateManager.findUpdate() }.getOrNull() }
     val session = supabaseClient?.auth?.currentSessionOrNull()
+    val communityPreference = runCatching {
+        session?.user?.userMetadata?.get("preference")?.jsonPrimitive?.contentOrNull
+    }.getOrNull()
+    val communityIdentity = remember(session?.user?.id, communityPreference) {
+        CommunityIdentity.fromPreference(communityPreference)
+    }
     val tabs = listOf("Feed", "Servers", "Explore", "Chat", "Profile")
     MaterialTheme(colorScheme = darkColorScheme(
         background = Ink, surface = Panel, primary = Accent,
@@ -240,7 +249,8 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                         0 -> if (supabaseClient != null && isAuthenticated) FeedScreen(
                             repository = remember(supabaseClient) { FeedRepository(supabaseClient) },
                             communityRepository = communityRepository!!,
-                            mediaRepository = remember(supabaseClient) { MediaStorageRepository(supabaseClient) }
+                            mediaRepository = remember(supabaseClient) { MediaStorageRepository(supabaseClient) },
+                            community = communityIdentity
                         ) else HomeScreen()
                         1 -> if (supabaseClient != null && isAuthenticated) ServersScreen(communityRepository!!) else PlaceholderScreen("Servers")
                         2 -> if (supabaseClient != null && isAuthenticated) ExploreScreen(communityRepository!!) else PlaceholderScreen("Explore")
