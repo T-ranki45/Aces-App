@@ -15,6 +15,9 @@ val localProperties = Properties().apply {
 fun localConfig(name: String): String = localProperties.getProperty(name, "")
 fun buildConfig(name: String, property: String): String = System.getenv(name)?.takeIf { it.isNotBlank() } ?: localConfig(property)
 
+val signingStorePath = buildConfig("ANDROID_KEYSTORE_PATH", "KEYSTORE_FILE")
+val hasReleaseSigning = signingStorePath.isNotBlank()
+
 android {
     namespace = "com.acesnetwork"
     compileSdk = 36
@@ -22,7 +25,7 @@ android {
         applicationId = "com.acesnetwork"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("ANDROID_VERSION_CODE")?.toIntOrNull() ?: 1)
+        versionCode = System.getenv("ANDROID_VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = (System.getenv("ANDROID_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.1.0").removePrefix("v")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -31,9 +34,8 @@ android {
     }
     signingConfigs {
         create("release") {
-            val storePath = buildConfig("ANDROID_KEYSTORE_PATH", "KEYSTORE_FILE")
-            if (storePath.isNotBlank()) {
-                storeFile = rootProject.file(storePath)
+            if (hasReleaseSigning) {
+                storeFile = rootProject.file(signingStorePath)
                 storePassword = buildConfig("ANDROID_KEYSTORE_PASSWORD", "KEYSTORE_PASSWORD")
                 keyAlias = buildConfig("ANDROID_KEY_ALIAS", "KEY_ALIAS")
                 keyPassword = buildConfig("ANDROID_KEY_PASSWORD", "KEY_PASSWORD")
@@ -41,7 +43,11 @@ android {
         }
     }
     buildTypes {
-        debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug" }
+        debug {
+            // CI supplies the permanent app key so debug APKs can update each other.
+            // Local developer builds without the private key use Android's local debug key.
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
+        }
         release {
             isMinifyEnabled = true
             signingConfig = signingConfigs.getByName("release")
