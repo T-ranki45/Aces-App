@@ -668,7 +668,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           name: profileData.name?.trim() || 'Aces Creator',
           username: normalizedHandle,
           bio: profileData.bio?.trim() || '',
-          avatar_path: profileData.avatar || null
+          avatar_path: profileData.avatar || null,
+          preference: profileData.preference || 'Gaming',
+          preference_enabled: true
         },
         emailRedirectTo: getAuthRedirectUrl()
       }
@@ -680,7 +682,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const { error: profileError } = await client.from('profiles').update({
         display_name: profileData.name?.trim() || 'Aces Creator',
         bio: profileData.bio?.trim() || '',
-        avatar_path: profileData.avatar || null
+        avatar_path: profileData.avatar || null,
+        preference: profileData.preference || 'Gaming',
+        preference_enabled: true
       }).eq('id', data.user.id);
       if (profileError) throw profileError;
       setCurrentUserId(data.user.id);
@@ -765,7 +769,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const { error: profileError } = await client.from('profiles').update({
       display_name: profileData.name?.trim() || metadata.name || 'Aces Creator',
       bio: profileData.bio?.trim() || metadata.bio || '',
-      avatar_path: profileData.avatar || metadata.avatar_path || null
+      avatar_path: profileData.avatar || metadata.avatar_path || null,
+      preference: profileData.preference || metadata.preference || 'Gaming',
+      preference_enabled: true
     }).eq('id', user.id);
     if (profileError) throw profileError;
     setCurrentUserId(user.id);
