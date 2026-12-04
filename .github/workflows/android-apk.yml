@@ -30,14 +30,36 @@ jobs:
         with:
           gradle-version: "8.13"
 
-      # The SDK reads android/local.properties at build time. CI runners do not
-      # have the developer's ignored local file, so seed it from the safe example.
-      - name: Configure Supabase client
-        working-directory: android
-        run: cp local.properties.example local.properties
+      - name: Validate signing secrets
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE" || (echo "Missing ANDROID_KEYSTORE_BASE64 repository secret" && exit 1)
+          test -n "$STORE_PASSWORD" || (echo "Missing ANDROID_KEYSTORE_PASSWORD repository secret" && exit 1)
+          test -n "$KEY_ALIAS" || (echo "Missing ANDROID_KEY_ALIAS repository secret" && exit 1)
+          test -n "$KEY_PASSWORD" || (echo "Missing ANDROID_KEY_PASSWORD repository secret" && exit 1)
 
-      - name: Build debug APK
+      - name: Configure Android signing and Supabase
         working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          cp local.properties.example local.properties
+          echo "$KEYSTORE_BASE64" | base64 --decode > aces-network-release.jks
+          echo "KEYSTORE_FILE=aces-network-release.jks" >> local.properties
+
+      - name: Build signed debug APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: aces-network-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_VERSION_NAME: "0.1.0"
         run: gradle --no-daemon :app:assembleDebug
 
       - name: Verify APK output
@@ -46,7 +68,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: aces-network-debug-apk
+          name: aces-network-android-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
