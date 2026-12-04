@@ -78,13 +78,50 @@ fun ExploreScreen(repository: CommunityRepository) {
         Spacer(Modifier.height(4.dp))
         Text("Find creators and people across your community.", color = HubMuted, fontSize = 12.sp)
         Spacer(Modifier.height(16.dp))
+        Surface(
+            color = Color.Transparent,
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Purple.copy(alpha = .35f), RoundedCornerShape(22.dp))
+        ) {
+            Row(
+                Modifier.background(Brush.linearGradient(listOf(Color(0xFF25143A), Color(0xFF17172A), Color(0xFF111827))))
+                    .padding(horizontal = 16.dp, vertical = 15.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("THE ACES NETWORK", color = AcesColors.PurpleSoft, fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                    Spacer(Modifier.height(5.dp))
+                    Text("Your next connection starts here.", color = Color.White,
+                        fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Meet creators, follow ideas and grow together.", color = Color(0xFFC4B5FD),
+                        fontSize = 10.sp)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(profiles.size.toString(), color = Color.White, fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold)
+                    Text("MEMBERS", color = Color(0xFFB9A6D8), fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Spacer(Modifier.height(7.dp))
+                    Text("${following.size} following", color = Color(0xFFD8B4FE), fontSize = 9.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
         OutlinedTextField(
             value = query, onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth(), singleLine = true,
             placeholder = { Text("Search names and usernames…") },
             shape = RoundedCornerShape(16.dp)
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(15.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("PEOPLE TO DISCOVER", color = AcesColors.TextPrimary, fontSize = 10.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp, modifier = Modifier.weight(1f))
+            Text("${profiles.size} members", color = AcesColors.TextMuted, fontSize = 9.sp)
+        }
+        Spacer(Modifier.height(9.dp))
         error?.let { Text(it, color = Color(0xFFFDA4AF), fontSize = 11.sp) }
         if (loading) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
