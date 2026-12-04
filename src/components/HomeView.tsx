@@ -14,6 +14,16 @@ export const HomeView: React.FC = () => {
     isFollowingUser
   } = useApp();
 
+  const communityExperience = {
+    'Gaming': { eyebrow: 'THE ARENA · GAMING NETWORK', title: 'Enter the arena.', subtitle: 'Find your squad. Share the wins. Talk strategy.' },
+    'Developers': { eyebrow: 'THE LAB · DEVELOPER NETWORK', title: 'Ideas become reality.', subtitle: 'Build in public, exchange knowledge and ship together.' },
+    'Crypto': { eyebrow: 'THE CHAIN · WEB3 NETWORK', title: 'Follow the signal.', subtitle: 'Explore digital culture, markets and the future of Web3.' },
+    'Novels & Study': { eyebrow: 'THE LIBRARY · READING ROOM', title: 'A world between pages.', subtitle: 'Discover stories, share notes and learn with your people.' },
+    'Latest News': { eyebrow: 'THE PRESS · LIVE NEWSROOM', title: 'Stay ahead of the story.', subtitle: 'Catch important updates and discuss what is happening now.' }
+  }[currentUser?.preference || 'Gaming'] || {
+    eyebrow: 'THE ARENA · GAMING NETWORK', title: 'Enter the arena.', subtitle: 'Find your squad. Share the wins. Talk strategy.'
+  };
+
   const filteredPosts = posts.filter(post => {
     if (feedFilter === 'vip') {
       const author = users.find(u => u.id === post.authorId);
@@ -35,13 +45,13 @@ export const HomeView: React.FC = () => {
 
   return (
     <div className="aces-feed mx-auto w-full max-w-xl space-y-5 pb-8 sm:space-y-6">
-      <section className="aces-feed-heading flex items-end justify-between gap-3 px-1 pt-1 sm:px-0 sm:pt-2">
+      <section className="aces-feed-heading flex items-end justify-between gap-3 rounded-3xl border border-white/[0.06] bg-gradient-to-br from-white/[0.035] to-transparent px-4 py-4 pt-4 shadow-lg shadow-black/10 sm:px-5 sm:py-5">
         <div>
-          <p className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-purple-300/80">
-            <Sparkles className="h-3.5 w-3.5" /> ACES community
+          <p className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em]" style={{ color: "var(--community-accent)" }}>
+            <Sparkles className="h-3.5 w-3.5" /> {communityExperience.eyebrow}
           </p>
-          <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">Your daily pulse</h1>
-          <p className="mt-1 text-xs text-zinc-400 sm:text-sm">Stories and conversations from your people.</p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">{communityExperience.title}</h1>
+          <p className="mt-1 text-xs text-zinc-400 sm:text-sm">{communityExperience.subtitle}</p>
         </div>
         <div className="mb-1 hidden items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/70 px-3 py-2 text-[11px] font-medium text-zinc-400 sm:flex">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Live community
