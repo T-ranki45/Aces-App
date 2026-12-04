@@ -196,8 +196,13 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                             letterSpacing = 1.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
                     }
                     Spacer(Modifier.weight(1f))
-                    Box(Modifier.size(36.dp).clip(CircleShape).background(Panel).clickable { if (isAuthenticated) showNotifications = true }, contentAlignment = Alignment.Center) { Text("♧", color = Muted, fontSize = 20.sp) }
-                    Box(Modifier.size(36.dp).clip(CircleShape).background(Accent.copy(alpha = 0.2f)),
+                    Box(Modifier.size(36.dp).clip(CircleShape).background(Panel).clickable { selectedTab = 2 }, contentAlignment = Alignment.Center) {
+                        Text("⌕", color = Muted, fontSize = 22.sp)
+                    }
+                    Box(Modifier.size(36.dp).clip(CircleShape).background(Panel).clickable { if (isAuthenticated) showNotifications = true }, contentAlignment = Alignment.Center) {
+                        Text("🔔", fontSize = 15.sp)
+                    }
+                    Box(Modifier.size(36.dp).clip(CircleShape).background(Accent.copy(alpha = 0.2f)).clickable { selectedTab = 4 },
                         contentAlignment = Alignment.Center) {
                         Text("A", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
