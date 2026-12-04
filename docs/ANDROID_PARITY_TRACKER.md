@@ -1,50 +1,63 @@
 # Aces Network — Native/Web parity tracker
 
-**Working branch:** `feat/native-android-foundation`  
+**Working branch:** feat/native-android-foundation  
 **Reference client:** Existing React + Vite app in the repository root  
-**Native client:** Kotlin + Jetpack Compose in `android/`  
+**Native client:** Kotlin + Jetpack Compose in android/  
 **Target:** Same product identity, information architecture and user-visible capabilities on both platforms. Native Android may use platform-appropriate controls, but must not omit web features or substitute inert controls.
 
 ## Rules
 
 - Treat the web implementation as the source of truth for existing product behavior and visual identity.
-- Reuse the same design tokens: near-black surfaces, zinc text/borders, purple/indigo accents, Plus Jakarta Sans-like typography, rounded cards, subtle gradients and restrained glow.
+- Reuse the shared visual language: near-black surfaces, zinc text/borders, purple/indigo accents, rounded cards, subtle gradients and restrained glow.
 - Every Android control must perform its advertised action. Do not ship decorative buttons that look interactive.
 - A feature is not complete until its data path, loading/empty/error states, authorization behavior and real-device flow have been tested.
 - Keep Firebase active until the web and Android clients are both migrated and data/auth migration is validated. Do not dual-write production data.
-- Keep all Android implementation under `android/`; do not alter unrelated projects or the existing Ace_Edu project.
+- Keep Android implementation under android/; do not alter unrelated projects or the existing Ace_Edu project.
+
+## Backend inventory
+
+- Supabase project Aces-Network is active and healthy.
+- Android build configuration points to the project's URL and client-safe publishable key through android/local.properties.example; never use a service-role key in the app.
+- The live database currently contains 23 public application tables. Row Level Security is enabled on all 23.
+- Four private Storage buckets are configured: aces-avatars, aces-post-media, aces-story-media and aces-dm-media. Storage object policies scope uploads to the authenticated user's folder and shared reads to the relevant relationship.
+- Android repositories are wired for Supabase Auth, profiles, feed posts, likes, comments, bookmarks, follows, servers, memberships, channels, channel messages, reactions, direct messages, notifications, stories and media storage.
+- The web client still uses Firebase Auth/Firestore for its existing app state. Its optional Supabase client is not yet the active data source. Web-to-native shared-data parity is therefore **not complete**.
 
 ## Progress
 
-| Area | Web reference | Native status | Required parity work |
+| Area | Web reference | Native status | Remaining work |
 |---|---|---|---|
-| App chrome | `Navbar`, `Sidebar`, `MobileNav` | In progress | Shared brand/header, exact tab set, responsive navigation, search, profile switcher, unread badges and create-post FAB |
-| Design system | `src/index.css` and Tailwind classes | First token layer added | Typography, spacing, component shapes, gradients, focus/pressed/disabled states, light/dark behavior |
-| Authentication | `AuthView` | Partial | Email/password, email verification, Google OAuth, username login/reset, profile bootstrap and account lifecycle |
-| Home/feed | `HomeView`, `StoryTray`, `PostCard`, `PostComposerModal` | Partial | Stories, filters, media/code/polls, full composer, likes, comments, comment likes, bookmarks, sharing, menus and realtime refresh |
-| Explore | `ExploreView` | Not implemented | Search, discovery, recommendations, profile/post/server results and follow actions |
-| Servers | `ServersView` | Not implemented | Server discovery, membership, role permissions, channels, realtime messages, reactions, attachments and moderation |
-| Direct messages | `MessagesView` | Partial | Conversation list/search, thread creation, realtime messages, media, reactions, read/delivery state and participant-only access |
-| Profile | `ProfileView`, `ProfileSwitcherModal` | Partial | Profile details, avatar/banner, edit, follow graph, posts, badges, switching and account settings |
-| Notifications | Existing context/UI affordances | Not implemented | Notification list, unread state, deep links and push-token lifecycle |
-| Installation/update | `InstallAppModal` | Foundation exists | Verify release channel, signing continuity, download/install permissions and update recovery |
+| App chrome | Navbar, Sidebar, MobileNav | In progress | Exact tab set, responsive navigation, search, profile switcher, unread badges and create-post FAB |
+| Design system | src/index.css and Tailwind classes | Shared palette and surfaces applied to core screens | Typography/spacing parity, pressed/disabled states, light/dark behavior and final visual QA |
+| Authentication | AuthView | Email/password sign-in, sign-up and password reset wired to Supabase | Email verification UX, Google OAuth, username login, profile bootstrap and account lifecycle parity |
+| Home/feed | HomeView, StoryTray, PostCard, PostComposerModal | Supabase feed, text post creation, likes, comments and bookmarks; story upload/read path wired | Functional feed filters, media/code/polls, full composer, share links, menus and realtime refresh |
+| Explore | ExploreView | Supabase profile discovery and follow/unfollow wired | Post/server search, recommendations and richer profile cards |
+| Servers | ServersView | Supabase server discovery, join, channels and channel messaging wired | Create/manage channels, realtime, reactions, attachments and moderation |
+| Direct messages | MessagesView | Supabase thread creation, message send/read and participant-scoped access wired | Conversation list/search, realtime, media, reactions and delivery state |
+| Profile | ProfileView, ProfileSwitcherModal | Supabase profile load/update and sign-out wired | Avatar/banner upload, follow graph, posts, badges, profile switching and account settings |
+| Notifications | Web notification affordances | Supabase-backed notification list and mark-read panel added | Actor context, deep links, realtime updates and push-token lifecycle |
+| Installation/update | InstallAppModal | Debug APK workflow and update foundation exist | Latest APK build verification, release signing continuity, update recovery and real-device installation test |
 
-## First implementation slice
+## Recent native implementation
 
-- Added `AcesDesignTokens.kt` with the shared dark palette, semantic text colours, borders and accents.
-- Reworked the native feed hierarchy to follow the web HomeView: community eyebrow, “Your daily pulse” heading, composer card, latest-post section and matching rounded post surfaces.
-- Added native top app chrome with the ACES brand and community identity; replaced placeholder bottom-nav dots with tab glyphs.
-- Preserved the web app source and Firebase integration.
+- Added AcesDesignTokens.kt with shared dark surfaces, semantic text colours, borders and purple/indigo accents.
+- Rebuilt the native feed hierarchy around the web HomeView: community eyebrow, “Your daily pulse”, stories, composer, filters and post cards.
+- Connected story creation to the private story-media bucket and story records; story opening uses a short-lived signed URL and records a view.
+- Connected the notification panel to the recipient-scoped notifications table and mark-read operation.
+- Updated auth, profile and messaging screens to use the shared ACES palette.
+- Fixed the Compose border import and Supabase Kotlin Storage upload call identified by CI.
+- Kept the web source and Firebase implementation intact. No Ace_Edu files were touched.
 
-## Known gaps after this slice
+## Known gaps
 
-- The native story rail and story viewer are not implemented yet.
-- Feed filters currently appear as a visual reference only and are not wired to data; they must be made functional before release.
-- Native like/comment/share/bookmark actions are not implemented yet and must not be treated as complete.
-- Servers and Explore remain placeholders.
-- Web still uses Firebase while Android uses Supabase. A shared-backend cutover is a separate, staged migration and is not complete.
-- The new Android UI changes must pass the Android APK workflow before being considered build-verified.
+- The current feed filter chips still need their filtering logic; the VIP filter also needs a trusted VIP/verification source in the schema.
+- Poll creation/voting, comment likes, richer media posts and post sharing are not yet complete in the native UI.
+- The native messages screen still needs a conversation inbox/list and realtime updates.
+- Story viewing currently opens the signed media URL externally rather than providing a full in-app story viewer.
+- Push delivery and device-token registration are not yet wired.
+- Web still uses Firebase while Android uses Supabase. A shared-backend cutover and any existing-data migration are separate work and must be validated before switching the website.
+- The latest native changes must pass the Android APK workflow before being considered build-verified.
 
 ## Acceptance gate
 
-The app is not parity-complete until every row above is implemented and tested against the web behavior, the same account sees the same data on both clients, RLS prevents cross-user access, and both web production build and Android release build pass.
+The app is not parity-complete until every row above is implemented and tested against the web behavior, the same account sees the same data on both clients, RLS prevents cross-user access, and both web production build and Android release build pass. A successful CI build is not a substitute for installing and testing on a physical Android device.
