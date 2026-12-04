@@ -43,9 +43,8 @@ class MediaStorageRepository(private val supabase: SupabaseClient) {
         val objectPath = "${currentUserId()}/${java.util.UUID.randomUUID()}-$safeName"
         supabase.storage.from(bucketName).upload(
             path = objectPath,
-            data = bytes,
-            upsert = false
-        )
+            data = bytes
+        ) { upsert = false }
         return objectPath
     }
 
