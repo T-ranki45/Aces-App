@@ -1,6 +1,7 @@
 package com.acesnetwork.feature.messages
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,13 +38,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.acesnetwork.core.ui.theme.AcesColors
 import com.acesnetwork.data.repository.DirectMessageRecord
 import com.acesnetwork.data.repository.MessagesRepository
 import kotlinx.coroutines.launch
 
-private val MessageMuted = Color(0xFF9299AA)
-private val MessageAccent = Color(0xFF8B7CFF)
-private val MessagePanel = Color(0xFF141824)
+private val MessageMuted = AcesColors.TextSecondary
+private val MessageAccent = AcesColors.PurpleBright
+private val MessagePanel = AcesColors.Surface
 
 @Composable
 fun MessagesScreen(repository: MessagesRepository, currentUserId: String) {
@@ -71,13 +73,13 @@ fun MessagesScreen(repository: MessagesRepository, currentUserId: String) {
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
+    Column(Modifier.fillMaxSize().background(AcesColors.Background).padding(horizontal = 18.dp, vertical = 14.dp)) {
         Text("MESSAGES", color = MessageAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
         Text("Private conversations", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(14.dp))
 
         if (threadId == null) {
-            Surface(color = MessagePanel, shape = RoundedCornerShape(20.dp)) {
+            Surface(color = MessagePanel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, RoundedCornerShape(20.dp))) {
                 Column(Modifier.padding(17.dp)) {
                     Text("Start a conversation", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                     Spacer(Modifier.height(6.dp))
