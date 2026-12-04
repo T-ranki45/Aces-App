@@ -74,3 +74,8 @@ After the secrets are set, publish a release by pushing a version tag such as `v
 **Important:** an APK previously installed from the existing CI debug-artifact workflow uses a different debug signing key. Android will not allow a differently signed release APK to update it in place. For the first move to the signed release channel, uninstall the old debug build and install the first signed release once. After that, future releases can update over the existing installation without uninstalling or losing app data.
 
 Do not lose the release keystore or its passwords. Without the original signing key, Android will reject future updates.
+
+
+## Adaptive UI update
+
+The native shell now applies Android status-bar insets, constrains the main screen between the app header and bottom navigation, and uses a compact adaptive header. The feed hierarchy has been refreshed and inactive filter chips have been removed until their data-backed behavior is implemented. Validate on compact and tall Android devices, including display/font scaling, before release.
