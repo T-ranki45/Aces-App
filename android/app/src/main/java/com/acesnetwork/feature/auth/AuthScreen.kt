@@ -5,8 +5,13 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,6 +44,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +58,8 @@ import androidx.compose.ui.unit.sp
 import com.acesnetwork.core.ui.theme.AcesColors
 import com.acesnetwork.data.repository.SupabaseAuthRepository
 import kotlinx.coroutines.launch
+import kotlin.math.cos
+import kotlin.math.sin
 
 private val AuthInk = AcesColors.Background
 private val AuthPanel = AcesColors.Surface
@@ -80,15 +92,8 @@ fun AuthScreen(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Surface(
-                color = Color(0x332E1C42),
-                shape = CircleShape,
-                modifier = Modifier.size(66.dp).border(1.dp, Color(0x669333EA), CircleShape)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("♠", color = AcesColors.PurpleSoft, fontSize = 35.sp, fontWeight = FontWeight.Bold)
-                }
-            }
+            AuthHeroOrb()
+
             Spacer(Modifier.height(17.dp))
             Text("ACES NETWORK", color = AcesColors.PurpleSoft, fontSize = 10.sp,
                 fontWeight = FontWeight.Bold, letterSpacing = 2.8.sp)
@@ -277,5 +282,83 @@ fun AuthScreen(
             Text("A COMMUNITY THAT MOVES WITH YOU", color = AcesColors.TextMuted,
                 fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         }
+    }
+}
+
+
+@Composable
+private fun AuthHeroOrb() {
+    val motion = rememberInfiniteTransition(label = "auth-3d-orb")
+    val orbit by motion.animateFloat(
+        initialValue = 0f, targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(18_000), repeatMode = RepeatMode.Restart),
+        label = "orb-orbit"
+    )
+    val counterOrbit by motion.animateFloat(
+        initialValue = 360f, targetValue = 0f,
+        animationSpec = infiniteRepeatable(tween(13_000), repeatMode = RepeatMode.Restart),
+        label = "orb-counter-orbit"
+    )
+    Canvas(
+        modifier = Modifier.fillMaxWidth().height(218.dp)
+            .graphicsLayer { rotationX = 5f; cameraDistance = 22f * density }
+    ) {
+        val c = Offset(size.width / 2f, size.height / 2f)
+        val radius = size.minDimension * .265f
+        // Soft atmospheric glow behind the object.
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0x554F46E5), Color(0x229333EA), Color.Transparent),
+                center = c, radius = radius * 2.35f
+            ),
+            radius = radius * 2.35f, center = c
+        )
+        // The sphere uses an off-centre highlight to create a rounded 3D surface.
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFF5D0FE), Color(0xFFB66BFA), Color(0xFF54228F), Color(0xFF17102D)),
+                center = Offset(c.x - radius * .38f, c.y - radius * .48f),
+                radius = radius * 1.75f
+            ),
+            radius = radius, center = c
+        )
+        drawCircle(
+            color = Color(0x66FFFFFF), radius = radius * .91f, center = c,
+            style = Stroke(width = 1.2.dp.toPx())
+        )
+        // Two tilted orbital paths create the illusion of a rotating 3D gyroscope.
+        rotate(orbit, pivot = c) {
+            drawOval(
+                color = Color(0xFFE9D5FF),
+                topLeft = Offset(c.x - radius * 1.72f, c.y - radius * .57f),
+                size = Size(radius * 3.44f, radius * 1.14f),
+                style = Stroke(width = 2.1.dp.toPx())
+            )
+            val angle = Math.toRadians(orbit.toDouble())
+            drawCircle(
+                color = Color(0xFFFFFFFF), radius = 5.dp.toPx(),
+                center = Offset(c.x + (radius * 1.72f * cos(angle)).toFloat(),
+                    c.y + (radius * .57f * sin(angle)).toFloat())
+            )
+        }
+        rotate(counterOrbit + 68f, pivot = c) {
+            drawOval(
+                color = Color(0x99A78BFA),
+                topLeft = Offset(c.x - radius * 1.48f, c.y - radius * .43f),
+                size = Size(radius * 2.96f, radius * .86f),
+                style = Stroke(width = 1.35.dp.toPx())
+            )
+        }
+        // Small orbiting satellites add depth without a heavy 3D rendering engine.
+        val satelliteAngle = Math.toRadians((counterOrbit + 145f).toDouble())
+        drawCircle(
+            color = Color(0xFF67E8F9), radius = 3.5.dp.toPx(),
+            center = Offset(c.x + (radius * 1.92f * cos(satelliteAngle)).toFloat(),
+                c.y + (radius * .72f * sin(satelliteAngle)).toFloat())
+        )
+        drawCircle(color = Color(0x99E9D5FF), radius = 2.dp.toPx(),
+            center = Offset(c.x - radius * 1.9f, c.y - radius * .82f))
+        drawCircle(color = Color(0x66C4B5FD), radius = 1.6.dp.toPx(),
+            center = Offset(c.x + radius * 1.95f, c.y + radius * .9f))
     }
 }
