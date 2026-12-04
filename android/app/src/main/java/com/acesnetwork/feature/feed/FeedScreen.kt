@@ -89,7 +89,7 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
         if (uri != null) scope.launch {
             try {
                 val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: error("Could not read the selected image.")
+                    ?: throw IllegalStateException("Could not read the selected image.")
                 val mimeType = context.contentResolver.getType(uri) ?: "image/jpeg"
                 val path = mediaRepository.uploadStoryMedia("story-${java.util.UUID.randomUUID()}.jpg", bytes, mimeType)
                 communityRepository.createStory(path, "New story highlight")
