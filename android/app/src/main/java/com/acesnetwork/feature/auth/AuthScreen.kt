@@ -93,6 +93,7 @@ fun AuthScreen(
     var isResettingPassword by remember { mutableStateOf(false) }
     var isBusy by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<String?>(null) }
+    var feedbackIsError by remember { mutableStateOf(false) }
     var selectedInterest by remember { mutableStateOf("Gaming") }
     val scope = rememberCoroutineScope()
 
@@ -103,286 +104,361 @@ fun AuthScreen(
         Triple("Novels & Study", "▤", "The Library"),
         Triple("Latest News", "◉", "The Press")
     )
+    val validEmail = email.trim().let {
+        it.contains("@") && it.substringAfter("@").contains(".") &&
+            !it.startsWith("@") && !it.endsWith("@")
+    }
+    val validPassword = when {
+        isResettingPassword -> true
+        isCreatingAccount -> password.length >= 8
+        else -> password.isNotBlank()
+    }
 
     Box(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(
-                listOf(Color(0xFF1B1128), Color(0xFF100D18), Color(0xFF090711))
+                listOf(Color(0xFF21152F), Color(0xFF120E1B), Color(0xFF090711))
             )
         )
     ) {
         Canvas(Modifier.fillMaxSize()) {
             drawCircle(
                 brush = Brush.radialGradient(
-                    listOf(Color(0x254F46E5), Color.Transparent)
+                    listOf(Color(0x294F46E5), Color.Transparent)
                 ),
-                radius = size.width * .78f,
-                center = Offset(size.width * .92f, size.height * .12f)
+                radius = size.width * .72f,
+                center = Offset(size.width * .98f, size.height * .10f)
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    listOf(Color(0x169333EA), Color.Transparent)
+                    listOf(Color(0x1C9333EA), Color.Transparent)
                 ),
-                radius = size.width * .62f,
-                center = Offset(size.width * .05f, size.height * .82f)
+                radius = size.width * .58f,
+                center = Offset(size.width * .02f, size.height * .78f)
             )
         }
 
         Column(
             modifier = Modifier.fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 25.dp, vertical = 24.dp),
+                .padding(horizontal = 22.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(
                     modifier = Modifier
                         .background(Color(0x33251A35), CircleShape)
                         .border(1.dp, Color(0x557E62A8), CircleShape)
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .padding(horizontal = 15.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    Box(Modifier.size(8.dp).background(AuthAccent, CircleShape))
+                    Box(
+                        Modifier.size(9.dp)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(Color(0xFFD9B8FF), Color(0xFF8D54D8))
+                                ),
+                                CircleShape
+                            )
+                    )
                     Text(
                         "ACES NETWORK",
                         color = Color(0xFFF0E8FF),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 2.1.sp
+                        letterSpacing = 2.0.sp
                     )
                 }
 
-                Spacer(Modifier.height(34.dp))
+                Spacer(Modifier.height(27.dp))
 
-                Text(
-                    when {
-                        isResettingPassword -> "Forgot your password?"
-                        isCreatingAccount -> "Create your account"
-                        else -> "Welcome back"
-                    },
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    color = Color.White,
-                    fontSize = 27.sp,
-                    lineHeight = 33.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-.45).sp
-                )
-                Spacer(Modifier.height(7.dp))
-                Text(
-                    when {
-                        isResettingPassword -> "Enter the email linked to your Aces account."
-                        isCreatingAccount -> "Join the communities built around what you love."
-                        else -> "Log in to continue to your communities."
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = AuthMuted,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp
-                )
-
-                Spacer(Modifier.height(25.dp))
-
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(13.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AuthField(
-                        value = email,
-                        onValueChange = { email = it; feedback = null },
-                        label = "Email address"
-                    )
-
-                    if (!isResettingPassword) {
-                        AuthField(
-                            value = password,
-                            onValueChange = { password = it; feedback = null },
-                            label = "Password",
-                            password = true,
-                            passwordVisible = passwordVisible,
-                            onTogglePassword = { passwordVisible = !passwordVisible }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            when {
+                                isResettingPassword -> "Let's get you back in."
+                                isCreatingAccount -> "Find your people."
+                                else -> "Welcome back."
+                            },
+                            color = Color.White,
+                            fontSize = 29.sp,
+                            lineHeight = 34.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-.7).sp
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            when {
+                                isResettingPassword -> "Enter the email linked to your Aces account."
+                                isCreatingAccount -> "One account. Five communities. Your choice."
+                                else -> "Your communities are just a sign-in away."
+                            },
+                            color = AuthMuted,
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp
                         )
                     }
+                    Spacer(Modifier.width(5.dp))
+                    AuthHeroOrb(
+                        Modifier.size(82.dp).graphicsLayer { alpha = .86f }
+                    )
+                }
 
-                    if (!isCreatingAccount && !isResettingPassword) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            TextButton(
-                                onClick = { isResettingPassword = true; feedback = null }
+                Spacer(Modifier.height(23.dp))
+
+                Surface(
+                    color = Color(0xF0181421),
+                    shape = RoundedCornerShape(25.dp),
+                    shadowElevation = 10.dp,
+                    modifier = Modifier.fillMaxWidth()
+                        .border(1.dp, Color(0x557C63A5), RoundedCornerShape(25.dp))
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(19.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                when {
+                                    isResettingPassword -> "ACCOUNT RECOVERY"
+                                    isCreatingAccount -> "GET STARTED"
+                                    else -> "YOUR ACES ACCOUNT"
+                                },
+                                color = AuthAccent,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.55.sp
+                            )
+                            Text(
+                                when {
+                                    isResettingPassword -> "Reset your password"
+                                    isCreatingAccount -> "Create an account"
+                                    else -> "Log in to Aces"
+                                },
+                                color = Color.White,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        AuthField(
+                            value = email,
+                            onValueChange = {
+                                email = it
+                                feedback = null
+                            },
+                            label = "Email address"
+                        )
+
+                        if (!isResettingPassword) {
+                            AuthField(
+                                value = password,
+                                onValueChange = {
+                                    password = it
+                                    feedback = null
+                                },
+                                label = "Password",
+                                password = true,
+                                passwordVisible = passwordVisible,
+                                onTogglePassword = { passwordVisible = !passwordVisible }
+                            )
+                        }
+
+                        if (isCreatingAccount) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
                                 Text(
-                                    "Forgot password?",
-                                    color = Color(0xFFD4B9FF),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold
+                                    "CHOOSE YOUR FIRST COMMUNITY",
+                                    color = AuthAccent,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 1.15.sp
+                                )
+                                Text(
+                                    "You can explore the other communities later.",
+                                    color = AuthMuted,
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp
+                                )
+                                communities.chunked(2).forEach { group ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        group.forEach { item ->
+                                            val selected = selectedInterest == item.first
+                                            val tileColor by animateColorAsState(
+                                                if (selected) Color(0xFF342148) else Color(0xFF1B1724),
+                                                label = "community-tile-color"
+                                            )
+                                            val tileBorder by animateColorAsState(
+                                                if (selected) AuthAccent else Color(0xFF40384A),
+                                                label = "community-tile-border"
+                                            )
+                                            Surface(
+                                                color = tileColor,
+                                                shape = RoundedCornerShape(13.dp),
+                                                modifier = Modifier.weight(1f)
+                                                    .border(
+                                                        if (selected) 1.5.dp else 1.dp,
+                                                        tileBorder,
+                                                        RoundedCornerShape(13.dp)
+                                                    )
+                                                    .clickable { selectedInterest = item.first }
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(
+                                                        horizontal = 9.dp,
+                                                        vertical = 11.dp
+                                                    ),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                                ) {
+                                                    Text(item.second, fontSize = 17.sp)
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text(
+                                                            item.first,
+                                                            color = Color.White,
+                                                            fontSize = 10.sp,
+                                                            lineHeight = 12.sp,
+                                                            fontWeight = FontWeight.Bold
+                                                        )
+                                                        Text(
+                                                            item.third,
+                                                            color = AuthMuted,
+                                                            fontSize = 9.sp
+                                                        )
+                                                    }
+                                                    if (selected) {
+                                                        Text(
+                                                            "✓",
+                                                            color = AuthAccent,
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.Bold
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if (group.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                                Text(
+                                    "Use at least 8 characters for your password.",
+                                    color = AuthMuted,
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
+
+                        if (!isCreatingAccount && !isResettingPassword) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        isResettingPassword = true
+                                        feedback = null
+                                    }
+                                ) {
+                                    Text(
+                                        "Forgot password?",
+                                        color = Color(0xFFD7BEFF),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+
+                        feedback?.let { message ->
+                            Surface(
+                                color = if (feedbackIsError) Color(0x332D111B) else Color(0x2222B879),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    message,
+                                    color = if (feedbackIsError) Color(0xFFFFB4C0) else Color(0xFFB9F4D4),
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp,
+                                    modifier = Modifier.padding(11.dp)
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    isBusy = true
+                                    feedback = null
+                                    try {
+                                        when {
+                                            isResettingPassword -> {
+                                                repository.sendPasswordReset(email)
+                                                feedbackIsError = false
+                                                feedback = "If an account exists for that email, reset instructions have been sent."
+                                            }
+                                            isCreatingAccount -> {
+                                                repository.signUp(email, password, selectedInterest)
+                                                feedbackIsError = false
+                                                feedback = "Account request received. Check your inbox for an email confirmation."
+                                            }
+                                            else -> {
+                                                repository.signIn(email, password)
+                                                onAuthenticated()
+                                            }
+                                        }
+                                    } catch (error: Exception) {
+                                        feedbackIsError = true
+                                        feedback = error.message?.take(180)
+                                            ?: "Something went wrong. Please try again."
+                                    } finally {
+                                        isBusy = false
+                                    }
+                                }
+                            },
+                            enabled = !isBusy && validEmail && validPassword,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF8952D5),
+                                disabledContainerColor = Color(0xFF49365F)
+                            ),
+                            modifier = Modifier.fillMaxWidth().height(52.dp)
+                        ) {
+                            if (isBusy) {
+                                CircularProgressIndicator(
+                                    Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Color.White
+                                )
+                            } else {
+                                Text(
+                                    when {
+                                        isResettingPassword -> "Send reset link"
+                                        isCreatingAccount -> "Create account"
+                                        else -> "Log in"
+                                    },
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }
                     }
-
-                    if (isCreatingAccount) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            "CHOOSE YOUR COMMUNITY",
-                            modifier = Modifier.fillMaxWidth(),
-                            color = AuthAccent,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.35.sp
-                        )
-                        Text(
-                            "Pick a starting point. You can explore the others anytime.",
-                            modifier = Modifier.fillMaxWidth(),
-                            color = AuthMuted,
-                            fontSize = 11.sp,
-                            lineHeight = 16.sp
-                        )
-                        communities.chunked(2).forEach { group ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(9.dp)
-                            ) {
-                                group.forEach { item ->
-                                    val selected = selectedInterest == item.first
-                                    val bg by animateColorAsState(
-                                        if (selected) Color(0xFF342148) else Color(0xFF171420),
-                                        label = "community-chip-background"
-                                    )
-                                    val outline by animateColorAsState(
-                                        if (selected) AuthAccent else Color(0xFF393244),
-                                        label = "community-chip-outline"
-                                    )
-                                    Surface(
-                                        color = bg,
-                                        shape = RoundedCornerShape(14.dp),
-                                        modifier = Modifier.weight(1f)
-                                            .border(
-                                                if (selected) 1.5.dp else 1.dp,
-                                                outline,
-                                                RoundedCornerShape(14.dp)
-                                            )
-                                            .clickable { selectedInterest = item.first }
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(
-                                                horizontal = 10.dp,
-                                                vertical = 12.dp
-                                            ),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                        ) {
-                                            Text(item.second, fontSize = 17.sp)
-                                            Column(Modifier.weight(1f)) {
-                                                Text(
-                                                    item.first,
-                                                    color = Color.White,
-                                                    fontSize = 10.sp,
-                                                    lineHeight = 12.sp,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                                Text(
-                                                    item.third,
-                                                    color = AuthMuted,
-                                                    fontSize = 9.sp
-                                                )
-                                            }
-                                            if (selected) {
-                                                Text(
-                                                    "✓",
-                                                    color = AuthAccent,
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                                if (group.size == 1) Spacer(Modifier.weight(1f))
-                            }
-                        }
-                    }
-
-                    feedback?.let {
-                        Surface(
-                            color = Color(0x2222B879),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                it,
-                                color = Color(0xFFB9F4D4),
-                                fontSize = 11.sp,
-                                lineHeight = 16.sp,
-                                modifier = Modifier.padding(12.dp)
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(3.dp))
-
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                isBusy = true
-                                feedback = null
-                                try {
-                                    when {
-                                        isResettingPassword -> {
-                                            repository.sendPasswordReset(email)
-                                            feedback = "If an account exists for that email, password reset instructions have been sent."
-                                        }
-                                        isCreatingAccount -> {
-                                            repository.signUp(email, password, selectedInterest)
-                                            feedback = "Check your inbox to confirm your email, then sign in here."
-                                        }
-                                        else -> {
-                                            repository.signIn(email, password)
-                                            onAuthenticated()
-                                        }
-                                    }
-                                } catch (error: Exception) {
-                                    feedback = error.message?.take(180)
-                                        ?: "Something went wrong. Please try again."
-                                } finally {
-                                    isBusy = false
-                                }
-                            }
-                        },
-                        enabled = !isBusy && email.contains("@") &&
-                            (isResettingPassword || password.length >= 8),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF8750D6),
-                            disabledContainerColor = Color(0xFF49365F)
-                        ),
-                        modifier = Modifier.fillMaxWidth().height(54.dp)
-                    ) {
-                        if (isBusy) {
-                            CircularProgressIndicator(
-                                Modifier.size(19.dp),
-                                strokeWidth = 2.dp,
-                                color = Color.White
-                            )
-                        } else {
-                            Text(
-                                when {
-                                    isResettingPassword -> "Send reset link"
-                                    isCreatingAccount -> "Create account"
-                                    else -> "Log in"
-                                },
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
                 }
 
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(19.dp))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -392,11 +468,11 @@ fun AuthScreen(
                             .background(Color(0x443F354D))
                     )
                     Text(
-                        if (isCreatingAccount) "  ALREADY A MEMBER?  " else "  NEW TO ACES?  ",
-                        color = Color(0xFF8F879B),
+                        if (isCreatingAccount) "  ALREADY ON ACES?  " else "  NEW TO ACES?  ",
+                        color = Color(0xFF938A9F),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.1.sp
+                        letterSpacing = 1.15.sp
                     )
                     Box(
                         Modifier.weight(1f).height(1.dp)
@@ -406,12 +482,11 @@ fun AuthScreen(
 
                 TextButton(
                     onClick = {
-                        if (isResettingPassword) {
-                            isResettingPassword = false
-                        } else {
-                            isCreatingAccount = !isCreatingAccount
-                            passwordVisible = false
+                        when {
+                            isResettingPassword -> isResettingPassword = false
+                            else -> isCreatingAccount = !isCreatingAccount
                         }
+                        passwordVisible = false
                         feedback = null
                     },
                     modifier = Modifier.fillMaxWidth().height(48.dp)
@@ -422,19 +497,19 @@ fun AuthScreen(
                             isCreatingAccount -> "Log in to your account"
                             else -> "Create a new account"
                         },
-                        color = Color(0xFFD7BEFF),
+                        color = Color(0xFFE0C9FF),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
 
-                Spacer(Modifier.height(17.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     "YOUR PEOPLE. YOUR WORLD.",
                     color = Color(0xFF777184),
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.6.sp
+                    letterSpacing = 1.55.sp
                 )
                 Spacer(Modifier.height(12.dp))
             }
@@ -458,6 +533,13 @@ private fun AuthField(
         label = { Text(label, fontSize = 12.sp) },
         singleLine = true,
         shape = RoundedCornerShape(14.dp),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+            keyboardType = if (password) {
+                androidx.compose.ui.text.input.KeyboardType.Password
+            } else {
+                androidx.compose.ui.text.input.KeyboardType.Email
+            }
+        ),
         visualTransformation = if (password && !passwordVisible) {
             PasswordVisualTransformation()
         } else {
@@ -468,7 +550,7 @@ private fun AuthField(
                 TextButton(onClick = onTogglePassword) {
                     Text(
                         if (passwordVisible) "Hide" else "Show",
-                        color = Color(0xFFD4B9FF),
+                        color = Color(0xFFD7BEFF),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
                     )
