@@ -30,7 +30,7 @@
 | App chrome | Navbar, Sidebar, MobileNav | In progress | Exact tab set, responsive navigation, search, profile switcher, unread badges and create-post FAB |
 | Design system | src/index.css and Tailwind classes | Shared palette and surfaces applied to core screens | Typography/spacing parity, pressed/disabled states, light/dark behavior and final visual QA |
 | Authentication | AuthView | Email/password sign-in, sign-up and password reset wired to Supabase | Email verification UX, Google OAuth, username login, profile bootstrap and account lifecycle parity |
-| Home/feed | HomeView, StoryTray, PostCard, PostComposerModal | Supabase feed, text and image post creation, private media upload/rendering, likes, comments and bookmarks; in-app story viewer; For You and Following filters | Polls/code, share links, menus, media galleries and realtime refresh |
+| Home/feed | HomeView, StoryTray, PostCard, PostComposerModal | Supabase feed, text and image posts, private media upload/rendering, poll creation/voting/results, likes, comments and bookmarks; in-app story viewer; For You and Following filters | Code posts, share links, menus, media galleries and realtime refresh |
 | Explore | ExploreView | Supabase profile discovery and follow/unfollow wired | Post/server search, recommendations and richer profile cards |
 | Servers | ServersView | Supabase server discovery, join, channels and channel messaging wired | Create/manage channels, realtime, reactions, attachments and moderation |
 | Direct messages | MessagesView | Supabase thread creation, message send/read and participant-scoped access wired | Conversation list/search, realtime, media, reactions and delivery state |
@@ -45,6 +45,7 @@
 - Connected story creation to the private story-media bucket and story records; story viewing now runs in-app with signed private media URLs, timed progress, pause/resume, tap-to-navigate, previous/next story navigation, view recording and back/close handling.
 - Added a working native **Following** feed filter backed by the authenticated user's `follows` rows, with a dedicated empty state when the user follows nobody or their followed creators have not posted.
 - Added Android image-post creation: photo picker, local preview, remove/change actions, upload to the private `aces-post-media` bucket, `posts` + `post_media` persistence, and signed-URL rendering in feed cards.
+- Added native poll composer with 2–6 distinct options, persisted to `posts`, `polls` and `poll_options`; feed cards load vote totals and the signed-in user's selection, display result bars after voting, and allow a user to change their vote.
 - Connected the notification panel to the recipient-scoped notifications table and mark-read operation.
 - Updated auth, profile and messaging screens to use the shared ACES palette.
 - Fixed the Compose border import and Supabase Kotlin Storage upload call identified by CI.
@@ -53,7 +54,7 @@
 ## Known gaps
 
 - The Following feed filter is implemented; other feed filters such as VIP still need a trusted VIP/verification source in the schema.
-- Poll creation/voting, code posts, comment likes and post sharing are not yet complete in the native UI.
+- Code posts, comment likes and post sharing are not yet complete in the native UI.
 - The native messages screen still needs a conversation inbox/list and realtime updates.
 - Story media is displayed in an in-app viewer; story replies and reaction interactions still need implementation.
 - Push delivery and device-token registration are not yet wired.
