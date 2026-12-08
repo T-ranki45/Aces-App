@@ -54,7 +54,16 @@ data class FeedPost(
     val likesCount: Int = 0,
     val commentsCount: Int = 0,
     val isLiked: Boolean = false,
-    val isBookmarked: Boolean = false
+    val isBookmarked: Boolean = false,
+    val mediaObjectPath: String? = null,
+    val mediaMimeType: String? = null
+)
+
+@Serializable
+private data class PostMediaRecord(
+    @SerialName("post_id") val postId: String,
+    @SerialName("object_path") val objectPath: String,
+    @SerialName("mime_type") val mimeType: String
 )
 
 @Serializable
@@ -86,6 +95,8 @@ class FeedRepository(private val supabase: SupabaseClient) {
 
         val profiles = supabase.from("profiles").select().decodeList<ProfileRecord>()
             .associateBy { it.id }
+        val mediaByPost = supabase.from("post_media").select { limit(500) }
+            .decodeList<PostMediaRecord>().groupBy { it.postId }
         val userId = supabase.auth.currentSessionOrNull()?.user?.id
         val likes = supabase.from("post_likes").select { limit(2000) }.decodeList<PostLikeRecord>()
         val comments = supabase.from("comments").select { limit(2000) }.decodeList<CommentCountRecord>()
@@ -110,7 +121,9 @@ class FeedRepository(private val supabase: SupabaseClient) {
                 likesCount = likesByPost[post.id] ?: 0,
                 commentsCount = commentsByPost[post.id] ?: 0,
                 isLiked = post.id in likedIds,
-                isBookmarked = post.id in bookmarkedIds
+                isBookmarked = post.id in bookmarkedIds,
+                mediaObjectPath = mediaByPost[post.id]?.minByOrNull { it.postId }?.objectPath,
+                mediaMimeType = mediaByPost[post.id]?.firstOrNull()?.mimeType
             )
         }
     }
