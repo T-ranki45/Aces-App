@@ -30,7 +30,7 @@
 | App chrome | Navbar, Sidebar, MobileNav | In progress | Exact tab set, responsive navigation, search, profile switcher, unread badges and create-post FAB |
 | Design system | src/index.css and Tailwind classes | Shared palette and surfaces applied to core screens | Typography/spacing parity, pressed/disabled states, light/dark behavior and final visual QA |
 | Authentication | AuthView | Email/password sign-in, sign-up and password reset wired to Supabase | Email verification UX, Google OAuth, username login, profile bootstrap and account lifecycle parity |
-| Home/feed | HomeView, StoryTray, PostCard, PostComposerModal | Supabase feed, text post creation, likes, comments and bookmarks; story upload/read path wired | Functional feed filters, media/code/polls, full composer, share links, menus and realtime refresh |
+| Home/feed | HomeView, StoryTray, PostCard, PostComposerModal | Supabase feed, text post creation, likes, comments and bookmarks; in-app story viewer; For You and Following filters | Media/code/polls, full composer, share links, menus and realtime refresh |
 | Explore | ExploreView | Supabase profile discovery and follow/unfollow wired | Post/server search, recommendations and richer profile cards |
 | Servers | ServersView | Supabase server discovery, join, channels and channel messaging wired | Create/manage channels, realtime, reactions, attachments and moderation |
 | Direct messages | MessagesView | Supabase thread creation, message send/read and participant-scoped access wired | Conversation list/search, realtime, media, reactions and delivery state |
@@ -42,7 +42,8 @@
 
 - Added AcesDesignTokens.kt with shared dark surfaces, semantic text colours, borders and purple/indigo accents.
 - Rebuilt the native feed hierarchy around the web HomeView: community eyebrow, “Your daily pulse”, stories, composer, filters and post cards.
-- Connected story creation to the private story-media bucket and story records; story opening uses a short-lived signed URL and records a view.
+- Connected story creation to the private story-media bucket and story records; story viewing now runs in-app with signed private media URLs, timed progress, pause/resume, tap-to-navigate, previous/next story navigation, view recording and back/close handling.
+- Added a working native **Following** feed filter backed by the authenticated user's `follows` rows, with a dedicated empty state when the user follows nobody or their followed creators have not posted.
 - Connected the notification panel to the recipient-scoped notifications table and mark-read operation.
 - Updated auth, profile and messaging screens to use the shared ACES palette.
 - Fixed the Compose border import and Supabase Kotlin Storage upload call identified by CI.
