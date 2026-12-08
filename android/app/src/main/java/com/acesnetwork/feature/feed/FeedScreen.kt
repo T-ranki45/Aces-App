@@ -894,7 +894,5 @@ private fun StoryViewer(
                 }
             }
         }
-    } else {
-        onDismiss()
     }
 }
