@@ -52,7 +52,7 @@
 
 ## Known gaps
 
-- The current feed filter chips still need their filtering logic; the VIP filter also needs a trusted VIP/verification source in the schema.
+- The Following feed filter is implemented; other feed filters such as VIP still need a trusted VIP/verification source in the schema.
 - Poll creation/voting, code posts, comment likes and post sharing are not yet complete in the native UI.
 - The native messages screen still needs a conversation inbox/list and realtime updates.
 - Story media is displayed in an in-app viewer; story replies and reaction interactions still need implementation.
