@@ -605,7 +605,7 @@ private fun StoryViewer(
     mediaRepository: MediaStorageRepository,
     onDismiss: () -> Unit
 ) {
-    var currentIndex by remember(stories, startIndex) { mutableStateOf(startIndex.coerceIn(stories.indices)) }
+    var currentIndex by remember(stories, startIndex) { mutableStateOf(startIndex.coerceAtLeast(0)) }
     var imageUrl by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var paused by remember { mutableStateOf(false) }
@@ -628,6 +628,10 @@ private fun StoryViewer(
     BackHandler(onBack = onDismiss)
 
     LaunchedEffect(currentStory?.id) {
+        if (currentStory == null) {
+            onDismiss()
+            return@LaunchedEffect
+        }
         imageUrl = null
         loadError = null
         loading = true
