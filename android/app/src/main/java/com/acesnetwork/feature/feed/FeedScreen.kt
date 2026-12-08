@@ -93,6 +93,11 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
     var stories by remember { mutableStateOf<List<StoryRecord>>(emptyList()) }
     var profiles by remember { mutableStateOf<List<AccountProfile>>(emptyList()) }
     var activeStoryIndex by remember { mutableStateOf<Int?>(null) }
+    var followingIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedFeedFilter by remember { mutableStateOf("For you") }
+    val visiblePosts = if (selectedFeedFilter == "Following") {
+        posts.filter { it.authorId in followingIds }
+    } else posts
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val storyPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -116,6 +121,7 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
         error = null
         try {
             posts = repository.loadFeed()
+            followingIds = communityRepository.loadFollowingIds()
         } catch (exception: Exception) {
             error = exception.message?.take(160) ?: "Unable to load your feed."
         } finally {
@@ -303,21 +309,43 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("The timeline", color = AcesColors.TextPrimary, fontSize = 16.sp,
                         fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                    Text("${posts.size} ${if (posts.size == 1) "post" else "posts"}",
+                    Text("${visiblePosts.size} ${if (visiblePosts.size == 1) "post" else "posts"}",
                         color = AcesColors.TextMuted, fontSize = 10.sp)
                 }
                 Row(
                     Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(color = Color(0x269333EA), shape = RoundedCornerShape(30.dp),
-                        modifier = Modifier.border(1.dp, Color(0x669333EA), RoundedCornerShape(30.dp))) {
-                        Text("✦  FOR YOU", color = AcesColors.PurpleSoft, fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                    listOf("For you", "Following").forEach { filter ->
+                        val selected = selectedFeedFilter == filter
+                        Surface(
+                            color = if (selected) Color(0x269333EA) else Color(0xFF18181B),
+                            shape = RoundedCornerShape(30.dp),
+                            modifier = Modifier
+                                .border(
+                                    1.dp,
+                                    if (selected) Color(0x889333EA) else AcesColors.Border,
+                                    RoundedCornerShape(30.dp)
+                                )
+                                .clickable { selectedFeedFilter = filter }
+                        ) {
+                            Text(
+                                if (selected) "✦  $filter".uppercase() else filter,
+                                color = if (selected) AcesColors.PurpleSoft else AcesColors.TextMuted,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = .7.sp,
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp)
+                            )
+                        }
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Text("Fresh from your community", color = AcesColors.TextMuted, fontSize = 10.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        if (selectedFeedFilter == "Following") "People you follow" else "Your community",
+                        color = AcesColors.TextMuted,
+                        fontSize = 9.sp
+                    )
                 }
             }
         }
@@ -328,7 +356,7 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
                     CircularProgressIndicator(color = Accent, strokeWidth = 2.dp)
                 }
             }
-        } else if (posts.isEmpty()) {
+        } else if (visiblePosts.isEmpty()) {
             item {
                 Surface(
                     color = Panel,
@@ -345,10 +373,16 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
                             contentAlignment = Alignment.Center
                         ) { Text("✦", color = AcesColors.PurpleSoft, fontSize = 22.sp) }
                         Spacer(Modifier.height(12.dp))
-                        Text("Nothing in this feed yet", color = AcesColors.TextPrimary,
+                        Text(
+                            if (selectedFeedFilter == "Following") "Your following feed is quiet" else "Nothing in this feed yet",
+                            color = AcesColors.TextPrimary,
                             fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Spacer(Modifier.height(6.dp))
-                        Text("Be the first to start a conversation.", color = Muted, fontSize = 11.sp)
+                        Text(
+                            if (selectedFeedFilter == "Following") "Follow creators to see their posts here." else "Be the first to start a conversation.",
+                            color = Muted,
+                            fontSize = 11.sp
+                        )
                         Spacer(Modifier.height(16.dp))
                         Button(
                             onClick = { showComposer = true },
@@ -359,7 +393,7 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
                 }
             }
         } else {
-            items(posts, key = { it.id }) { post -> AcesPostCard(post, repository) { scope.launch { refresh() } } }
+            items(visiblePosts, key = { it.id }) { post -> AcesPostCard(post, repository) { scope.launch { refresh() } } }
         }
 
         error?.let { message ->
