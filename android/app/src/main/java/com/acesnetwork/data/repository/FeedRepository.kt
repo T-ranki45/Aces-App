@@ -34,6 +34,16 @@ private data class NewPostRecord(
     val visibility: String = "public"
 )
 
+@Serializable
+private data class NewPostMediaRecord(
+    @SerialName("post_id") val postId: String,
+    @SerialName("owner_id") val ownerId: String,
+    @SerialName("object_path") val objectPath: String,
+    @SerialName("mime_type") val mimeType: String,
+    @SerialName("byte_size") val byteSize: Long,
+    @SerialName("sort_order") val sortOrder: Int = 0
+)
+
 data class FeedPost(
     val id: String,
     val authorId: String,
@@ -149,6 +159,40 @@ class FeedRepository(private val supabase: SupabaseClient) {
             NewPostRecord(
                 authorId = userId,
                 body = body.trim()
+            )
+        )
+    }
+
+    suspend fun createMediaPost(
+        body: String,
+        objectPath: String,
+        mimeType: String,
+        byteSize: Long
+    ) {
+        val userId = supabase.auth.currentSessionOrNull()?.user?.id
+            ?: error("Your session has expired. Please sign in again.")
+        require(body.length <= 20000) { "Your post is too long." }
+        require(objectPath.startsWith("$userId/")) { "The selected media is not owned by this account." }
+        require(mimeType.startsWith("image/") || mimeType.startsWith("video/")) {
+            "Choose a supported image or video."
+        }
+        require(byteSize in 1..(50L * 1024 * 1024)) { "Media must be 50 MB or smaller." }
+
+        val created = supabase.from("posts").insert(
+            NewPostRecord(
+                authorId = userId,
+                body = body.trim(),
+                postType = "media"
+            )
+        ) { select() }.decodeSingle<PostRecord>()
+
+        supabase.from("post_media").insert(
+            NewPostMediaRecord(
+                postId = created.id,
+                ownerId = userId,
+                objectPath = objectPath,
+                mimeType = mimeType,
+                byteSize = byteSize
             )
         )
     }
