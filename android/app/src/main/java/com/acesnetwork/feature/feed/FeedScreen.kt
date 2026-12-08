@@ -90,6 +90,10 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
     var showComposer by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     var isPublishing by remember { mutableStateOf(false) }
+    var pendingPostMedia by remember { mutableStateOf<ByteArray?>(null) }
+    var pendingPostMime by remember { mutableStateOf<String?>(null) }
+    var pendingPostName by remember { mutableStateOf("post-image.jpg") }
+    var pendingPostPreview by remember { mutableStateOf<Uri?>(null) }
     var stories by remember { mutableStateOf<List<StoryRecord>>(emptyList()) }
     var profiles by remember { mutableStateOf<List<AccountProfile>>(emptyList()) }
     var activeStoryIndex by remember { mutableStateOf<Int?>(null) }
@@ -113,6 +117,23 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
             } catch (exception: Exception) {
                 error = exception.message ?: "Story could not be uploaded."
             }
+        }
+    }
+
+    val postMediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            runCatching {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw IllegalStateException("Could not read the selected image.")
+                require(bytes.size <= 50 * 1024 * 1024) { "Choose an image smaller than 50 MB." }
+                val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                require(mime.startsWith("image/")) { "Please choose an image." }
+                pendingPostMedia = bytes
+                pendingPostMime = mime
+                pendingPostName = uri.lastPathSegment?.substringAfterLast('/') ?: "post-image.jpg"
+                pendingPostPreview = uri
+                showComposer = true
+            }.onFailure { error = it.message ?: "Could not select that image." }
         }
     }
 
@@ -153,16 +174,49 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
                     minLines = 3,
                     maxLines = 6
                 )
+
+                pendingPostPreview?.let { preview ->
+                    Spacer(Modifier.height(10.dp))
+                    AsyncImage(
+                        model = preview,
+                        contentDescription = "Selected post image preview",
+                        modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(14.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                    TextButton(onClick = {
+                        pendingPostMedia = null
+                        pendingPostMime = null
+                        pendingPostPreview = null
+                    }) { Text("Remove image", color = AcesColors.TextMuted) }
+                }
+                TextButton(
+                    onClick = { postMediaPicker.launch("image/*") },
+                    enabled = !isPublishing
+                ) { Text(if (pendingPostMedia == null) "＋ Add photo" else "↻ Change photo", color = AcesColors.PurpleSoft) }
             },
             confirmButton = {
                 TextButton(
-                    enabled = draft.isNotBlank() && !isPublishing,
+                    enabled = (draft.isNotBlank() || pendingPostMedia != null) && !isPublishing,
                     onClick = {
                         scope.launch {
                             isPublishing = true
                             try {
-                                repository.createPost(draft)
+                                val mediaBytes = pendingPostMedia
+                                if (mediaBytes != null) {
+                                    val mime = pendingPostMime ?: "image/jpeg"
+                                    val path = mediaRepository.uploadPostMedia(
+                                        pendingPostName,
+                                        mediaBytes,
+                                        mime
+                                    )
+                                    repository.createMediaPost(draft, path, mime, mediaBytes.size.toLong())
+                                } else {
+                                    repository.createPost(draft)
+                                }
                                 draft = ""
+                                pendingPostMedia = null
+                                pendingPostMime = null
+                                pendingPostPreview = null
                                 showComposer = false
                                 refresh()
                             } catch (exception: Exception) {
@@ -175,7 +229,13 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
                 ) { Text(if (isPublishing) "Publishing…" else "Publish", color = AcesColors.PurpleSoft) }
             },
             dismissButton = {
-                TextButton(onClick = { showComposer = false }, enabled = !isPublishing) {
+                TextButton(onClick = {
+                    showComposer = false
+                    pendingPostMedia = null
+                    pendingPostMime = null
+                    pendingPostPreview = null
+                    draft = ""
+                }, enabled = !isPublishing) {
                     Text("Cancel", color = Muted)
                 }
             }
@@ -293,7 +353,9 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
                         horizontalArrangement = Arrangement.spacedBy(22.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        ComposerAction("▧", "Photo", AcesColors.PurpleSoft)
+                        Row(Modifier.clickable { postMediaPicker.launch("image/*") }, verticalAlignment = Alignment.CenterVertically) {
+                            ComposerAction("▧", "Photo", AcesColors.PurpleSoft)
+                        }
                         ComposerAction("▥", "Poll", Color(0xFFA5B4FC))
                         ComposerAction("</>", "Code", Color(0xFF6EE7B7))
                         Spacer(Modifier.weight(1f))
