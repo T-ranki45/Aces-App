@@ -79,6 +79,7 @@ import com.acesnetwork.feature.community.ExploreScreen
 import com.acesnetwork.feature.community.ServersScreen
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -290,7 +291,7 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         androidx.compose.material3.CircularProgressIndicator(color = AcesColors.PurpleBright)
                         Spacer(Modifier.height(14.dp))
-                        Text("Restoring your session…", color = Muted, fontSize = 12.sp)
+                        Text("Restoring your Aces session…", color = Muted, fontSize = 12.sp)
                     }
                 }
             } else if (supabaseClient != null && !isAuthenticated) {
