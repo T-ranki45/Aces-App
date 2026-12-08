@@ -74,6 +74,11 @@ import androidx.compose.ui.unit.sp
 import com.acesnetwork.core.ui.theme.AcesColors
 import com.acesnetwork.data.repository.SupabaseAuthRepository
 import kotlinx.coroutines.launch
+import java.io.IOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -469,8 +474,10 @@ fun AuthScreen(
                                         }
                                     } catch (error: Exception) {
                                         feedbackIsError = true
-                                        feedback = error.message?.take(180)
-                                            ?: "Something went wrong. Please try again."
+                                        feedback = error.toFriendlyAuthMessage(
+                                            creatingAccount = isCreatingAccount,
+                                            resettingPassword = isResettingPassword
+                                        )
                                     } finally {
                                         isBusy = false
                                     }
@@ -746,5 +753,73 @@ private fun AuthHeroOrb(modifier: Modifier = Modifier.size(226.dp)) {
             center = Offset(c.x - radius * 1.9f, c.y - radius * .82f))
         drawCircle(color = Color(0x66C4B5FD), radius = 1.6.dp.toPx(),
             center = Offset(c.x + radius * 1.95f, c.y + radius * .9f))
+    }
+}
+
+
+/**
+ * Keep provider/SDK diagnostics private to the app and show only clear,
+ * actionable messages in the authentication interface.
+ */
+private fun Throwable.toFriendlyAuthMessage(
+    creatingAccount: Boolean,
+    resettingPassword: Boolean
+): String {
+    val causes = generateSequence(this) { it.cause }.toList()
+    val details = causes.joinToString(" ") { it.message.orEmpty() }.lowercase()
+
+    val isNetworkFailure = causes.any {
+        it is UnknownHostException ||
+            it is ConnectException ||
+            it is SocketTimeoutException ||
+            it is NoRouteToHostException ||
+            it is IOException
+    } || listOf(
+        "no internet", "network is unreachable", "unable to resolve host",
+        "failed to connect", "connection refused", "connection reset",
+        "timeout", "timed out", "no address associated"
+    ).any(details::contains)
+
+    if (isNetworkFailure) {
+        return "No internet connection. Check your connection and try again."
+    }
+
+    return when {
+        details.contains("invalid login credentials") ||
+            details.contains("invalid email or password") ||
+            details.contains("email or password is incorrect") ->
+            "Incorrect email or password. Check your details and try again."
+
+        details.contains("email not confirmed") ||
+            details.contains("email_not_confirmed") ->
+            "Please verify your email address before logging in."
+
+        details.contains("already registered") ||
+            details.contains("already been registered") ||
+            details.contains("user already exists") ->
+            "An account with this email already exists. Try logging in instead."
+
+        details.contains("invalid email") ||
+            details.contains("email address is invalid") ->
+            "Enter a valid email address and try again."
+
+        details.contains("password should be at least") ||
+            details.contains("password is too short") ||
+            details.contains("weak_password") ->
+            "Choose a stronger password with at least 8 characters."
+
+        details.contains("rate limit") ||
+            details.contains("too many requests") ||
+            details.contains("too many attempts") ->
+            "Too many attempts. Please wait a little and try again."
+
+        resettingPassword ->
+            "We couldn't send the reset link. Please check your details and try again."
+
+        creatingAccount ->
+            "We couldn't create your account right now. Please try again."
+
+        else ->
+            "We couldn't complete that request. Please try again."
     }
 }
