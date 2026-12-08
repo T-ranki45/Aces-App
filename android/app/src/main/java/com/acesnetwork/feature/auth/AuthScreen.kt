@@ -23,14 +23,17 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -114,13 +117,18 @@ fun AuthScreen(
         else -> password.isNotBlank()
     }
 
-    Box(
+    BoxWithConstraints(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(
                 listOf(Color(0xFF171024), Color(0xFF0D0B15), Color(0xFF08070D))
             )
         )
     ) {
+        val compactHeight = maxHeight < 720.dp
+        val narrowWidth = maxWidth < 360.dp
+        val horizontalInset = if (narrowWidth) 16.dp else 24.dp
+        val verticalInset = if (compactHeight) 12.dp else 22.dp
+
         // The 3D artwork is a true background layer, never a separate content block.
         Canvas(Modifier.fillMaxSize()) {
             drawCircle(
@@ -140,15 +148,17 @@ fun AuthScreen(
         }
         AuthHeroOrb(
             Modifier.align(Alignment.TopEnd)
-                .padding(top = 52.dp)
-                .size(270.dp)
+                .padding(top = if (compactHeight) 24.dp else 52.dp, end = 4.dp)
+                .size(if (narrowWidth) 210.dp else 270.dp)
                 .graphicsLayer { alpha = .24f }
         )
 
         Column(
             modifier = Modifier.fillMaxSize()
+                .safeDrawingPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 22.dp),
+                .padding(horizontal = horizontalInset, vertical = verticalInset),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
@@ -207,7 +217,7 @@ fun AuthScreen(
                     }
                 }
 
-                Spacer(Modifier.height(42.dp))
+                Spacer(Modifier.height(if (compactHeight) 24.dp else 42.dp))
 
                 Text(
                     when {
@@ -216,8 +226,8 @@ fun AuthScreen(
                         else -> "Good to see\nyou again."
                     },
                     color = Color(0xFFF9F6FF),
-                    fontSize = 37.sp,
-                    lineHeight = 40.sp,
+                    fontSize = if (narrowWidth) 32.sp else 37.sp,
+                    lineHeight = if (narrowWidth) 35.sp else 40.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-1.2).sp
                 )
@@ -234,7 +244,7 @@ fun AuthScreen(
                     modifier = Modifier.fillMaxWidth(.92f)
                 )
 
-                Spacer(Modifier.height(30.dp))
+                Spacer(Modifier.height(if (compactHeight) 18.dp else 30.dp))
 
                 Surface(
                     color = Color(0xE9161320),
@@ -244,7 +254,7 @@ fun AuthScreen(
                         .border(1.dp, Color(0x554E405F), RoundedCornerShape(25.dp))
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        modifier = Modifier.fillMaxWidth().padding(if (narrowWidth) 16.dp else 20.dp),
                         verticalArrangement = Arrangement.spacedBy(15.dp)
                     ) {
                         Row(
@@ -508,7 +518,7 @@ fun AuthScreen(
                     }
                 }
 
-                Spacer(Modifier.height(25.dp))
+                Spacer(Modifier.height(if (compactHeight) 14.dp else 25.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -550,7 +560,7 @@ fun AuthScreen(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.7.sp
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(if (compactHeight) 8.dp else 16.dp))
             }
         }
     }
