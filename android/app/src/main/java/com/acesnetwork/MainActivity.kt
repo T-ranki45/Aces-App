@@ -57,6 +57,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.status.SessionStatus
 import com.acesnetwork.core.network.SupabaseClientProvider
 import com.acesnetwork.core.ui.theme.AcesColors
 import com.acesnetwork.core.ui.theme.CommunityIdentity
@@ -208,7 +209,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
     val supabaseClient = remember { SupabaseClientProvider.createClient() }
-    var isAuthenticated by remember { mutableStateOf(supabaseClient?.auth?.currentSessionOrNull() != null) }
+    var isAuthenticated by remember { mutableStateOf(false) }
+    var authResolved by remember { mutableStateOf(supabaseClient == null) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var showNotifications by remember { mutableStateOf(false) }
     val communityRepository = remember(supabaseClient) { supabaseClient?.let { CommunityRepository(it) } }
@@ -216,6 +218,28 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
     var availableUpdate by remember { mutableStateOf<AppUpdate?>(null) }
     var updateStatus by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { availableUpdate = runCatching { AppUpdateManager.findUpdate() }.getOrNull() }
+    LaunchedEffect(supabaseClient) {
+        val client = supabaseClient ?: return@LaunchedEffect
+        client.auth.sessionStatus.collect { status ->
+            when (status) {
+                is SessionStatus.Authenticated -> {
+                    isAuthenticated = true
+                    authResolved = true
+                }
+                is SessionStatus.NotAuthenticated -> {
+                    isAuthenticated = false
+                    authResolved = true
+                }
+                is SessionStatus.RefreshFailure -> {
+                    // Keep the signed-in UI while Supabase retries a temporary refresh failure.
+                    authResolved = true
+                }
+                SessionStatus.Initializing -> {
+                    // Session storage is being restored. Do not flash the login screen.
+                }
+            }
+        }
+    }
     val session = supabaseClient?.auth?.currentSessionOrNull()
     val communityPreference = runCatching {
         session?.user?.userMetadata?.get("preference")?.jsonPrimitive?.contentOrNull
@@ -258,7 +282,18 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                     dismissButton = { TextButton(onClick = { availableUpdate = null }) { Text("Later") } }
                 )
             }
-            if (supabaseClient != null && !isAuthenticated) {
+            if (supabaseClient != null && !authResolved) {
+                Box(
+                    Modifier.fillMaxSize().background(Ink),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        androidx.compose.material3.CircularProgressIndicator(color = AcesColors.PurpleBright)
+                        Spacer(Modifier.height(14.dp))
+                        Text("Restoring your session…", color = Muted, fontSize = 12.sp)
+                    }
+                }
+            } else if (supabaseClient != null && !isAuthenticated) {
                 AuthScreen(
                     repository = remember(supabaseClient) { SupabaseAuthRepository(supabaseClient) },
                     onAuthenticated = { isAuthenticated = true }
