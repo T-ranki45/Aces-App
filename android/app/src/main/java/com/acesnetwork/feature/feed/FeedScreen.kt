@@ -95,6 +95,8 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
     var pendingPostMime by remember { mutableStateOf<String?>(null) }
     var pendingPostName by remember { mutableStateOf("post-image.jpg") }
     var pendingPostPreview by remember { mutableStateOf<Uri?>(null) }
+    var composerMode by remember { mutableStateOf("Post") }
+    var pollOptions by remember { mutableStateOf(listOf("", "")) }
     var stories by remember { mutableStateOf<List<StoryRecord>>(emptyList()) }
     var profiles by remember { mutableStateOf<List<AccountProfile>>(emptyList()) }
     var activeStoryIndex by remember { mutableStateOf<Int?>(null) }
@@ -167,16 +169,41 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
             containerColor = AcesColors.SurfaceRaised,
             title = { Text("Create a post", color = AcesColors.TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Post", "Poll").forEach { mode ->
+                        val active = composerMode == mode
+                        TextButton(onClick = { composerMode = mode }) {
+                            Text(if (active) "● $mode" else mode, color = if (active) AcesColors.PurpleSoft else AcesColors.TextMuted)
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("What's on your mind?", color = AcesColors.TextMuted) },
+                    placeholder = { Text(if (composerMode == "Poll") "Ask a question…" else "What's on your mind?", color = AcesColors.TextMuted) },
                     minLines = 3,
                     maxLines = 6
                 )
 
-                pendingPostPreview?.let { preview ->
+                if (composerMode == "Poll") {
+                    pollOptions.forEachIndexed { index, option ->
+                        OutlinedTextField(
+                            value = option,
+                            onValueChange = { value -> pollOptions = pollOptions.toMutableList().also { it[index] = value.take(100) } },
+                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                            singleLine = true,
+                            placeholder = { Text("Option " + (index + 1)) }
+                        )
+                    }
+                    if (pollOptions.size < 6) TextButton(onClick = { pollOptions = pollOptions + "" }) {
+                        Text("+ Add option", color = AcesColors.PurpleSoft)
+                    }
+                    if (pollOptions.size > 2) TextButton(onClick = { pollOptions = pollOptions.dropLast(1) }) {
+                        Text("Remove option", color = AcesColors.TextMuted)
+                    }
+                }
+                if (composerMode == "Post") pendingPostPreview?.let { preview ->
                     Spacer(Modifier.height(10.dp))
                     AsyncImage(
                         model = preview,
@@ -197,13 +224,15 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
             },
             confirmButton = {
                 TextButton(
-                    enabled = (draft.isNotBlank() || pendingPostMedia != null) && !isPublishing,
+                    enabled = draft.isNotBlank() && !isPublishing,
                     onClick = {
                         scope.launch {
                             isPublishing = true
                             try {
                                 val mediaBytes = pendingPostMedia
-                                if (mediaBytes != null) {
+                                if (composerMode == "Poll") {
+                                    repository.createPollPost(draft, pollOptions)
+                                } else if (mediaBytes != null) {
                                     val mime = pendingPostMime ?: "image/jpeg"
                                     val path = mediaRepository.uploadPostMedia(
                                         pendingPostName,
@@ -215,6 +244,8 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
                                     repository.createPost(draft)
                                 }
                                 draft = ""
+                                composerMode = "Post"
+                                pollOptions = listOf("", "")
                                 pendingPostMedia = null
                                 pendingPostMime = null
                                 pendingPostPreview = null
@@ -232,6 +263,8 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
             dismissButton = {
                 TextButton(onClick = {
                     showComposer = false
+                    composerMode = "Post"
+                    pollOptions = listOf("", "")
                     pendingPostMedia = null
                     pendingPostMime = null
                     pendingPostPreview = null
@@ -627,6 +660,44 @@ private fun AcesPostCard(
                         .clip(RoundedCornerShape(16.dp)),
                     contentScale = ContentScale.Crop
                 )
+                Spacer(Modifier.height(12.dp))
+            }
+            post.poll?.let { poll ->
+                val totalVotes = poll.options.sumOf { it.votes }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("POLL · $totalVotes votes", color = AcesColors.PurpleSoft, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                    poll.options.forEach { option ->
+                        val selected = poll.myVoteOptionId == option.id
+                        val fraction = if (totalVotes == 0) 0f else option.votes.toFloat() / totalVotes
+                        Surface(
+                            color = if (selected) Color(0x332E1A55) else Color(0xFF18181B),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                                .border(1.dp, if (selected) AcesColors.PurpleSoft else AcesColors.Border, RoundedCornerShape(12.dp))
+                                .clickable {
+                                    scope.launch {
+                                        runCatching { repository.votePoll(poll.id, option.id) }
+                                            .onSuccess { onRefresh() }
+                                            .onFailure { actionError = it.message ?: "Your vote could not be saved." }
+                                    }
+                                }
+                        ) {
+                            Column(Modifier.padding(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(option.label, color = AcesColors.TextPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                    Text(if (poll.myVoteOptionId != null) "${(fraction * 100).toInt()}%" else "Vote",
+                                        color = AcesColors.PurpleSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                                if (poll.myVoteOptionId != null) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(8.dp)).background(AcesColors.Border)) {
+                                        Box(Modifier.fillMaxWidth(fraction).height(4.dp).clip(RoundedCornerShape(8.dp)).background(AcesColors.PurpleSoft))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(AcesColors.Border))
