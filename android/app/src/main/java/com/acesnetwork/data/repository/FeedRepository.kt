@@ -36,6 +36,7 @@ private data class NewPostRecord(
 
 data class FeedPost(
     val id: String,
+    val authorId: String,
     val authorName: String,
     val username: String?,
     val body: String,
@@ -91,6 +92,7 @@ class FeedRepository(private val supabase: SupabaseClient) {
             val author = profiles[post.authorId]
             FeedPost(
                 id = post.id,
+                authorId = post.authorId,
                 authorName = author?.displayName ?: "Aces member",
                 username = author?.username,
                 body = post.body,
