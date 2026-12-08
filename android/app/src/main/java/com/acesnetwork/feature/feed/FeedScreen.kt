@@ -40,6 +40,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -84,6 +92,7 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
     var isPublishing by remember { mutableStateOf(false) }
     var stories by remember { mutableStateOf<List<StoryRecord>>(emptyList()) }
     var profiles by remember { mutableStateOf<List<AccountProfile>>(emptyList()) }
+    var activeStoryIndex by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val storyPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -167,6 +176,17 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
         )
     }
 
+    activeStoryIndex?.let { startIndex ->
+        StoryViewer(
+            stories = stories,
+            profiles = profiles,
+            startIndex = startIndex,
+            communityRepository = communityRepository,
+            mediaRepository = mediaRepository,
+            onDismiss = { activeStoryIndex = null }
+        )
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(
             Brush.verticalGradient(listOf(community.ambient, Ink), endY = 620f)
@@ -210,15 +230,7 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
                 profiles = profiles,
                 onAddStory = { storyPicker.launch("image/*") },
                 onOpenStory = { story ->
-                    scope.launch {
-                        runCatching {
-                            communityRepository.recordStoryView(story.id)
-                            mediaRepository.createTemporaryReadUrl("aces-story-media", story.objectPath)
-                        }.onSuccess { url ->
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                                .onFailure { error = "Could not open this story." }
-                        }.onFailure { error = it.message ?: "Could not open this story." }
-                    }
+                    activeStoryIndex = stories.indexOfFirst { it.id == story.id }.takeIf { it >= 0 }
                 }
             )
         }
@@ -580,5 +592,183 @@ private fun PostAction(symbol: String, label: String, tint: Color = AcesColors.T
         Text(symbol, color = tint, fontSize = 16.sp)
         Spacer(Modifier.width(6.dp))
         Text(label, color = tint, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+
+@Composable
+private fun StoryViewer(
+    stories: List<StoryRecord>,
+    profiles: List<AccountProfile>,
+    startIndex: Int,
+    communityRepository: CommunityRepository,
+    mediaRepository: MediaStorageRepository,
+    onDismiss: () -> Unit
+) {
+    var currentIndex by remember(stories, startIndex) { mutableStateOf(startIndex.coerceIn(stories.indices)) }
+    var imageUrl by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var paused by remember { mutableStateOf(false) }
+    var elapsed by remember(currentIndex) { mutableStateOf(0L) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+
+    val currentStory = stories.getOrNull(currentIndex)
+    val author = currentStory?.let { story -> profiles.firstOrNull { it.id == story.authorId } }
+    val authorName = author?.username?.let { "@$it" }
+        ?: author?.displayName?.takeIf { it.isNotBlank() }
+        ?: "Aces member"
+
+    fun moveNext() {
+        if (currentIndex < stories.lastIndex) currentIndex += 1 else onDismiss()
+    }
+    fun movePrevious() {
+        if (currentIndex > 0) currentIndex -= 1
+    }
+
+    BackHandler(onBack = onDismiss)
+
+    LaunchedEffect(currentStory?.id) {
+        imageUrl = null
+        loadError = null
+        loading = true
+        elapsed = 0L
+        paused = false
+        val story = currentStory ?: return@LaunchedEffect
+        runCatching {
+            communityRepository.recordStoryView(story.id)
+            mediaRepository.createTemporaryReadUrl("aces-story-media", story.objectPath)
+        }.onSuccess { url ->
+            imageUrl = url
+            loading = false
+        }.onFailure {
+            loading = false
+            loadError = "This story couldn't be loaded. Check your connection and try again."
+        }
+    }
+
+    LaunchedEffect(currentStory?.id, paused, imageUrl) {
+        if (currentStory == null || paused || imageUrl == null) return@LaunchedEffect
+        while (elapsed < 6_000L) {
+            delay(50)
+            elapsed = (elapsed + 50L).coerceAtMost(6_000L)
+        }
+        moveNext()
+    }
+
+    if (currentStory != null) {
+        Dialog(
+            onDismissRequest = onDismiss,
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            androidx.compose.material3.Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = Color.Black
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize()
+                        .pointerInput(currentIndex, paused, imageUrl) {
+                            detectTapGestures { point ->
+                                when {
+                                    point.x < size.width * 0.32f -> movePrevious()
+                                    point.x > size.width * 0.68f -> moveNext()
+                                    else -> paused = !paused
+                                }
+                            }
+                        }
+                ) {
+                    if (imageUrl != null) {
+                        AsyncImage(
+                            model = imageUrl,
+                            contentDescription = "Story by $authorName",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit
+                        )
+                    } else if (loading) {
+                        CircularProgressIndicator(
+                            color = AcesColors.PurpleSoft,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    } else {
+                        Text(
+                            loadError ?: "Story unavailable",
+                            color = Color.White,
+                            modifier = Modifier.align(Alignment.Center).padding(28.dp)
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .align(Alignment.TopCenter)
+                            .background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent)))
+                            .padding(horizontal = 14.dp, vertical = 16.dp)
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            stories.forEachIndexed { index, _ ->
+                                val progress = when {
+                                    index < currentIndex -> 1f
+                                    index > currentIndex -> 0f
+                                    else -> (elapsed / 6_000f).coerceIn(0f, 1f)
+                                }
+                                Box(
+                                    modifier = Modifier.weight(1f).height(3.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0x66FFFFFF))
+                                ) {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth(progress).height(3.dp)
+                                            .background(Color.White)
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(15.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier.size(38.dp).clip(CircleShape)
+                                    .background(Brush.linearGradient(listOf(AcesColors.Purple, AcesColors.Indigo))),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(authorName.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                Text(authorName, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(currentStory.createdAt.take(10), color = Color(0xFFDDDDDD), fontSize = 9.sp)
+                            }
+                            TextButton(onClick = onDismiss) {
+                                Text("Close  ×", color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+
+                    if (currentStory.caption.isNotBlank()) {
+                        Text(
+                            currentStory.caption,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000))))
+                                .padding(horizontal = 24.dp, vertical = 34.dp)
+                        )
+                    }
+
+                    if (paused && imageUrl != null) {
+                        Text(
+                            "Ⅱ  PAUSED",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.align(Alignment.Center)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(Color(0x88000000))
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+            }
+        }
+    } else {
+        onDismiss()
     }
 }
