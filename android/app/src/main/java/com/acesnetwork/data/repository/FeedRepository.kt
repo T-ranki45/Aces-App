@@ -44,6 +44,15 @@ private data class NewPostMediaRecord(
     @SerialName("sort_order") val sortOrder: Int = 0
 )
 
+@Serializable private data class PollRecord(val id: String, @SerialName("post_id") val postId: String, @SerialName("ends_at") val endsAt: String? = null)
+@Serializable private data class PollOptionRecord(val id: String, @SerialName("poll_id") val pollId: String, val label: String, val position: Int = 0)
+@Serializable private data class PollVoteRecord(@SerialName("poll_id") val pollId: String, @SerialName("option_id") val optionId: String, @SerialName("user_id") val userId: String)
+@Serializable private data class NewPollRecord(@SerialName("post_id") val postId: String)
+@Serializable private data class NewPollOptionRecord(@SerialName("poll_id") val pollId: String, val label: String, val position: Int)
+@Serializable private data class NewPollVoteRecord(@SerialName("poll_id") val pollId: String, @SerialName("option_id") val optionId: String, @SerialName("user_id") val userId: String)
+data class FeedPollOption(val id: String, val label: String, val votes: Int)
+data class FeedPoll(val id: String, val options: List<FeedPollOption>, val myVoteOptionId: String?)
+
 data class FeedPost(
     val id: String,
     val authorId: String,
@@ -56,7 +65,8 @@ data class FeedPost(
     val isLiked: Boolean = false,
     val isBookmarked: Boolean = false,
     val mediaObjectPath: String? = null,
-    val mediaMimeType: String? = null
+    val mediaMimeType: String? = null,
+    val poll: FeedPoll? = null
 )
 
 @Serializable
@@ -97,6 +107,13 @@ class FeedRepository(private val supabase: SupabaseClient) {
             .associateBy { it.id }
         val mediaByPost = supabase.from("post_media").select { limit(500) }
             .decodeList<PostMediaRecord>().groupBy { it.postId }
+        val polls = supabase.from("polls").select { limit(500) }.decodeList<PollRecord>()
+        val pollIds = polls.map { it.id }.toSet()
+        val options = if (pollIds.isEmpty()) emptyList() else supabase.from("poll_options").select { limit(2000) }.decodeList<PollOptionRecord>().filter { it.pollId in pollIds }
+        val votes = if (pollIds.isEmpty()) emptyList() else supabase.from("poll_votes").select { limit(5000) }.decodeList<PollVoteRecord>().filter { it.pollId in pollIds }
+        val pollsByPost = polls.associateBy { it.postId }
+        val optionsByPoll = options.groupBy { it.pollId }
+        val votesByPoll = votes.groupBy { it.pollId }
         val userId = supabase.auth.currentSessionOrNull()?.user?.id
         val likes = supabase.from("post_likes").select { limit(2000) }.decodeList<PostLikeRecord>()
         val comments = supabase.from("comments").select { limit(2000) }.decodeList<CommentCountRecord>()
@@ -123,7 +140,16 @@ class FeedRepository(private val supabase: SupabaseClient) {
                 isLiked = post.id in likedIds,
                 isBookmarked = post.id in bookmarkedIds,
                 mediaObjectPath = mediaByPost[post.id]?.minByOrNull { it.postId }?.objectPath,
-                mediaMimeType = mediaByPost[post.id]?.firstOrNull()?.mimeType
+                mediaMimeType = mediaByPost[post.id]?.firstOrNull()?.mimeType,
+                poll = pollsByPost[post.id]?.let { poll ->
+                    FeedPoll(
+                        id = poll.id,
+                        options = optionsByPoll[poll.id].orEmpty().sortedBy { it.position }.map { option ->
+                            FeedPollOption(option.id, option.label, votesByPoll[poll.id].orEmpty().count { it.optionId == option.id })
+                        },
+                        myVoteOptionId = votesByPoll[poll.id].orEmpty().firstOrNull { it.userId == userId }?.optionId
+                    )
+                }
             )
         }
     }
@@ -174,6 +200,34 @@ class FeedRepository(private val supabase: SupabaseClient) {
                 body = body.trim()
             )
         )
+    }
+
+    suspend fun createPollPost(question: String, rawOptions: List<String>) {
+        val userId = supabase.auth.currentSessionOrNull()?.user?.id
+            ?: error("Your session has expired. Please sign in again.")
+        val cleanQuestion = question.trim()
+        val options = rawOptions.map { it.trim() }.filter { it.isNotEmpty() }
+        require(cleanQuestion.isNotEmpty()) { "Add a question for your poll." }
+        require(options.size in 2..6) { "A poll needs between 2 and 6 options." }
+        require(options.distinctBy { it.lowercase() }.size == options.size) { "Poll options must be different." }
+        val post = supabase.from("posts").insert(
+            NewPostRecord(authorId = userId, body = cleanQuestion, postType = "poll")
+        ) { select() }.decodeSingle<PostRecord>()
+        val poll = supabase.from("polls").insert(NewPollRecord(post.id)) { select() }.decodeSingle<PollRecord>()
+        supabase.from("poll_options").insert(options.mapIndexed { index, label -> NewPollOptionRecord(poll.id, label, index) })
+    }
+
+    suspend fun votePoll(pollId: String, optionId: String) {
+        val userId = supabase.auth.currentSessionOrNull()?.user?.id ?: error("Sign in to vote.")
+        val existing = supabase.from("poll_votes").select {
+            filter { eq("poll_id", pollId); eq("user_id", userId) }
+            limit(1)
+        }.decodeList<PollVoteRecord>().firstOrNull()
+        if (existing != null) {
+            if (existing.optionId == optionId) return
+            supabase.from("poll_votes").delete { filter { eq("poll_id", pollId); eq("user_id", userId) } }
+        }
+        supabase.from("poll_votes").insert(NewPollVoteRecord(pollId, optionId, userId))
     }
 
     suspend fun createMediaPost(
