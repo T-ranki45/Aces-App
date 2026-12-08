@@ -455,7 +455,9 @@ fun FeedScreen(repository: FeedRepository, communityRepository: CommunityReposit
                 }
             }
         } else {
-            items(visiblePosts, key = { it.id }) { post -> AcesPostCard(post, repository) { scope.launch { refresh() } } }
+            items(visiblePosts, key = { it.id }) { post ->
+                AcesPostCard(post, repository, mediaRepository) { scope.launch { refresh() } }
+            }
         }
 
         error?.let { message ->
@@ -572,8 +574,19 @@ private fun FeedFilterChip(label: String, selected: Boolean = false) {
 }
 
 @Composable
-private fun AcesPostCard(post: FeedPost, repository: FeedRepository, onRefresh: () -> Unit) {
+private fun AcesPostCard(
+    post: FeedPost,
+    repository: FeedRepository,
+    mediaRepository: MediaStorageRepository,
+    onRefresh: () -> Unit
+) {
     val scope = rememberCoroutineScope()
+    var mediaUrl by remember(post.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(post.mediaObjectPath) {
+        val objectPath = post.mediaObjectPath ?: return@LaunchedEffect
+        runCatching { mediaRepository.createTemporaryReadUrl("aces-post-media", objectPath) }
+            .onSuccess { mediaUrl = it }
+    }
     var actionError by remember { mutableStateOf<String?>(null) }
     var showCommentDialog by remember { mutableStateOf(false) }
     var commentDraft by remember { mutableStateOf("") }
@@ -601,8 +614,20 @@ private fun AcesPostCard(post: FeedPost, repository: FeedRepository, onRefresh: 
                 Text("•••", color = AcesColors.TextMuted, fontSize = 16.sp)
             }
             Spacer(Modifier.height(14.dp))
-            Text(post.body, color = Color(0xFFE4E4E7), fontSize = 13.sp, lineHeight = 21.sp)
-            Spacer(Modifier.height(15.dp))
+            if (post.body.isNotBlank()) {
+                Text(post.body, color = Color(0xFFE4E4E7), fontSize = 13.sp, lineHeight = 21.sp)
+                Spacer(Modifier.height(10.dp))
+            }
+            mediaUrl?.let { url ->
+                AsyncImage(
+                    model = url,
+                    contentDescription = "Post image by ${post.authorName}",
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)
+                        .clip(RoundedCornerShape(16.dp)),
+                    contentScale = ContentScale.Crop
+                )
+                Spacer(Modifier.height(12.dp))
+            }
             Box(Modifier.fillMaxWidth().height(1.dp).background(AcesColors.Border))
             Spacer(Modifier.height(11.dp))
             Row(
