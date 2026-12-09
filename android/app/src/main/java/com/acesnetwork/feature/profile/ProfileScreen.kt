@@ -91,6 +91,9 @@ fun ProfileScreen(
     var followDialogProfiles by remember { mutableStateOf<List<com.acesnetwork.data.repository.AccountProfile>>(emptyList()) }
     var isLoadingFollowProfiles by remember { mutableStateOf(false) }
     var profilePosts by remember { mutableStateOf<List<FeedPost>>(emptyList()) }
+    var savedPosts by remember { mutableStateOf<List<FeedPost>>(emptyList()) }
+    var likedPosts by remember { mutableStateOf<List<FeedPost>>(emptyList()) }
+    var activityTab by remember { mutableStateOf("Posts") }
     var isLoadingPosts by remember { mutableStateOf(true) }
     var postMediaUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
@@ -142,7 +145,9 @@ fun ProfileScreen(
             val counts = repository.loadFollowCounts(userId)
             isLoadingPosts = true
             profilePosts = feedRepository.loadProfilePosts(userId)
-            postMediaUrls = profilePosts.mapNotNull { post ->
+            savedPosts = runCatching { feedRepository.loadSavedPosts() }.getOrDefault(emptyList())
+            likedPosts = runCatching { feedRepository.loadLikedPosts() }.getOrDefault(emptyList())
+            postMediaUrls = (profilePosts + savedPosts + likedPosts).distinctBy { it.id }.mapNotNull { post ->
                 post.mediaObjectPath?.let { path ->
                     runCatching { post.id to mediaRepository.createTemporaryReadUrl("aces-post-media", path) }.getOrNull()
                 }
@@ -425,18 +430,45 @@ fun ProfileScreen(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("YOUR POSTS", color = AcesColors.PurpleSoft, fontSize = 9.sp,
+                    Text("YOUR ACTIVITY", color = AcesColors.PurpleSoft, fontSize = 9.sp,
                         fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
-                    Text("Your activity", color = AcesColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("Your profile content", color = AcesColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
-                Text(profilePosts.size.toString(), color = ProfileMuted, fontSize = 11.sp)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf("Posts", "Saved", "Liked").forEach { tab ->
+                    val selected = activityTab == tab
+                    Surface(
+                        color = if (selected) AcesColors.Purple.copy(alpha = .22f) else AcesColors.BackgroundElevated,
+                        shape = RoundedCornerShape(30.dp),
+                        modifier = Modifier.weight(1f).border(1.dp,
+                            if (selected) AcesColors.PurpleBright else AcesColors.Border, RoundedCornerShape(30.dp))
+                            .clickable { activityTab = tab }
+                    ) {
+                        Text(tab, color = if (selected) AcesColors.PurpleSoft else ProfileMuted,
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(vertical = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
+                }
+            }
+            val visiblePosts = when (activityTab) {
+                "Saved" -> savedPosts
+                "Liked" -> likedPosts
+                else -> profilePosts
             }
             when {
                 isLoadingPosts -> Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = ProfileAccent)
                 }
-                profilePosts.isEmpty() -> Text("Your published posts will appear here.", color = ProfileMuted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
-                else -> profilePosts.forEach { post ->
+                visiblePosts.isEmpty() -> Text(
+                    when (activityTab) {
+                        "Saved" -> "Posts you bookmark will appear here."
+                        "Liked" -> "Posts you like will appear here."
+                        else -> "Your published posts will appear here."
+                    },
+                    color = ProfileMuted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp)
+                )
+                else -> visiblePosts.forEach { post ->
                     Surface(color = AcesColors.BackgroundElevated, shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, RoundedCornerShape(16.dp))) {
                         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
