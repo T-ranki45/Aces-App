@@ -40,6 +40,24 @@ class ProfileRepository(private val supabase: SupabaseClient) {
         }.decodeList<FollowCountRecord>().size
         return followers to following
     }
+    suspend fun loadFollowProfiles(userId: String, followers: Boolean): List<AccountProfile> {
+        val relationRows = if (followers) {
+            supabase.from("follows").select {
+                filter { eq("following_id", userId) }
+                limit(500)
+            }.decodeList<FollowCountRecord>()
+        } else {
+            supabase.from("follows").select {
+                filter { eq("follower_id", userId) }
+                limit(500)
+            }.decodeList<FollowCountRecord>()
+        }
+        val profileIds = relationRows.map { if (followers) it.followerId else it.followingId }.distinct()
+        return profileIds.mapNotNull { profileId ->
+            runCatching { load(profileId) }.getOrNull()
+        }
+    }
+
     suspend fun updateAvatar(userId: String, objectPath: String) {
         require(objectPath.startsWith("$userId/")) { "That avatar does not belong to this account." }
         supabase.from("profiles").update({ set("avatar_path", objectPath) }) {
