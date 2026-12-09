@@ -242,9 +242,9 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
         }
     }
     val session = supabaseClient?.auth?.currentSessionOrNull()
-    val communityPreference = runCatching {
+    var communityPreference by remember(session?.user?.id) { mutableStateOf(runCatching {
         session?.user?.userMetadata?.get("preference")?.jsonPrimitive?.contentOrNull
-    }.getOrNull()
+    }.getOrNull()) }
     val communityIdentity = remember(session?.user?.id, communityPreference) {
         CommunityIdentity.fromPreference(communityPreference)
     }
