@@ -105,6 +105,11 @@ data class FriendRequestRecord(
     @SerialName("responded_at") val respondedAt: String? = null
 )
 
+data class FriendConnection(
+    val requestId: String,
+    val profile: AccountProfile
+)
+
 @Serializable
 private data class NewFriendRequestRecord(
     @SerialName("sender_id") val senderId: String,
@@ -280,6 +285,17 @@ class CommunityRepository(private val supabase: SupabaseClient) {
             limit(500)
         }.decodeList<FriendRequestRecord>()
         return (sent + received).distinctBy { it.id }
+    }
+
+    suspend fun loadFriendConnections(): List<FriendConnection> {
+        val uid = userId()
+        val requests = loadAcceptedFriendRequests()
+        return requests.mapNotNull { request ->
+            val otherId = if (request.senderId == uid) request.recipientId else request.senderId
+            runCatching {
+                FriendConnection(request.id, loadProfile(otherId))
+            }.getOrNull()
+        }
     }
 
     suspend fun endFriendship(requestId: String) {
