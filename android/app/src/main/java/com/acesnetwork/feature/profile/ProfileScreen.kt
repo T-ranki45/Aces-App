@@ -95,6 +95,7 @@ fun ProfileScreen(
     var savedPosts by remember { mutableStateOf<List<FeedPost>>(emptyList()) }
     var likedPosts by remember { mutableStateOf<List<FeedPost>>(emptyList()) }
     var activityTab by remember { mutableStateOf("Posts") }
+    var showPrivateLibrary by remember { mutableStateOf(false) }
     var isEditingProfile by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var activityView by remember { mutableStateOf("Feed") }
@@ -514,19 +515,32 @@ fun ProfileScreen(
                     Text("Your profile content", color = AcesColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                listOf("Posts", "Saved", "Liked").forEach { tab ->
-                    val selected = activityTab == tab
-                    Surface(
-                        color = if (selected) AcesColors.Purple.copy(alpha = .22f) else AcesColors.BackgroundElevated,
-                        shape = RoundedCornerShape(30.dp),
-                        modifier = Modifier.weight(1f).border(1.dp,
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Posts", "Private library").forEach { tab ->
+                    val selected = if (tab == "Posts") !showPrivateLibrary else showPrivateLibrary
+                    Surface(color = if (selected) AcesColors.Purple.copy(alpha = .22f) else AcesColors.BackgroundElevated,
+                        shape = RoundedCornerShape(30.dp), modifier = Modifier.weight(1f).border(1.dp,
                             if (selected) AcesColors.PurpleBright else AcesColors.Border, RoundedCornerShape(30.dp))
-                            .clickable { activityTab = tab }
-                    ) {
-                        Text(tab, color = if (selected) AcesColors.PurpleSoft else ProfileMuted,
-                            fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(vertical = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            .clickable { showPrivateLibrary = tab == "Private library" }) {
+                        Text(tab, color = if (selected) AcesColors.PurpleSoft else ProfileMuted, fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 10.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
+                }
+            }
+            if (showPrivateLibrary) {
+                Text("Only you can see your saved and liked posts.", color = ProfileMuted, fontSize = 10.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf("Saved", "Liked").forEach { tab ->
+                        val selected = activityTab == tab
+                        Surface(color = if (selected) AcesColors.Purple.copy(alpha = .18f) else AcesColors.BackgroundElevated,
+                            shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).border(1.dp,
+                                if (selected) AcesColors.PurpleBright else AcesColors.Border, RoundedCornerShape(12.dp))
+                                .clickable { activityTab = tab }) {
+                            Text(tab, color = if (selected) AcesColors.PurpleSoft else ProfileMuted, fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 9.dp),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
                     }
                 }
             }
@@ -539,10 +553,10 @@ fun ProfileScreen(
                     }
                 }
             }
-            val visiblePosts = when (activityTab) {
-                "Saved" -> savedPosts
-                "Liked" -> likedPosts
-                else -> profilePosts
+            val visiblePosts = when {
+                !showPrivateLibrary -> profilePosts
+                activityTab == "Liked" -> likedPosts
+                else -> savedPosts
             }
             when {
                 isLoadingPosts -> Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) {
