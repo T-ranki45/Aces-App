@@ -563,6 +563,7 @@ fun ProfileScreen(
             }
         }
     }
+        }
 
     followDialogTitle?.let { title ->
         AlertDialog(
