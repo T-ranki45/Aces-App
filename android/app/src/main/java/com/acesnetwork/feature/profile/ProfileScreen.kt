@@ -68,6 +68,9 @@ fun ProfileScreen(
     var displayName by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var bio by remember { mutableStateOf("") }
+    var preference by remember { mutableStateOf("Gaming") }
+    var preferenceEnabled by remember { mutableStateOf(true) }
+    var preferenceJoinedAt by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var isSaving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -114,6 +117,9 @@ fun ProfileScreen(
             displayName = profile.displayName
             username = profile.username.orEmpty()
             bio = profile.bio
+            preference = profile.preference
+            preferenceEnabled = profile.preferenceEnabled
+            preferenceJoinedAt = profile.preferenceJoinedAt
             val counts = repository.loadFollowCounts(userId)
             isLoadingPosts = true
             profilePosts = feedRepository.loadProfilePosts(userId)
@@ -272,7 +278,7 @@ fun ProfileScreen(
                             error = null
                             notice = null
                             try {
-                                repository.update(userId, displayName, username, bio)
+                                repository.update(userId, displayName, username, bio, preference, preferenceEnabled)
                                 notice = "Profile changes saved."
                             } catch (exception: Exception) {
                                 error = exception.message ?: "Could not save your profile."
@@ -287,6 +293,64 @@ fun ProfileScreen(
                 }
             }
         }
+
+    val communityOptions = listOf(
+        Triple("Gaming", "🎮", "The Arena · Find your squad"),
+        Triple("Developers", "💻", "The Lab · Build and create"),
+        Triple("Crypto", "₿", "The Chain · Digital economy"),
+        Triple("Novels & Study", "📚", "The Library · Read and learn"),
+        Triple("Latest News", "📰", "The Press · Stay informed")
+    )
+    val joinedAtMillis = preferenceJoinedAt?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
+    val remainingDays = joinedAtMillis?.let {
+        (((30L * 24 * 60 * 60 * 1000) - (System.currentTimeMillis() - it)).coerceAtLeast(0L) / (24 * 60 * 60 * 1000)).toInt()
+    } ?: 0
+    Surface(color = ProfilePanel, shape = ProfileShape,
+        modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, ProfileShape)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            Text("YOUR COMMUNITY", color = AcesColors.PurpleSoft, fontSize = 9.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
+            Text("Choose your world", color = AcesColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Your choice shapes your server, feed and community experience.", color = ProfileMuted, fontSize = 11.sp)
+            communityOptions.forEach { (name, icon, subtitle) ->
+                val selected = preference == name
+                val locked = remainingDays > 0 && !selected
+                Surface(
+                    color = if (selected) AcesColors.Purple.copy(alpha = .16f) else AcesColors.BackgroundElevated,
+                    shape = RoundedCornerShape(15.dp),
+                    modifier = Modifier.fillMaxWidth()
+                        .border(if (selected) 1.5.dp else 1.dp,
+                            if (selected) AcesColors.PurpleBright else AcesColors.Border, RoundedCornerShape(15.dp))
+                        .clickable(enabled = !locked) { preference = name }
+                ) {
+                    Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                        Text(icon, fontSize = 23.sp)
+                        Column(Modifier.weight(1f)) {
+                            Text(name, color = AcesColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(subtitle, color = ProfileMuted, fontSize = 10.sp)
+                        }
+                        Text(when { selected -> "SELECTED"; locked -> "LOCKED"; else -> "CHOOSE" },
+                            color = if (selected) AcesColors.PurpleSoft else ProfileMuted,
+                            fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Show my community on profile", color = AcesColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Let people see which Aces world you belong to.", color = ProfileMuted, fontSize = 10.sp)
+                }
+                androidx.compose.material3.Switch(checked = preferenceEnabled, onCheckedChange = { preferenceEnabled = it })
+            }
+            if (remainingDays > 0) {
+                Text("Community changes are locked for $remainingDays more day(s). You can still update your other profile details.",
+                    color = AcesColors.Warning, fontSize = 10.sp)
+            } else {
+                Text("A 30-day membership period starts when you change communities.", color = ProfileMuted, fontSize = 10.sp)
+            }
+        }
+    }
 
     Surface(color = ProfilePanel, shape = ProfileShape,
         modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, ProfileShape)) {
