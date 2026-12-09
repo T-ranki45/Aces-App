@@ -40,10 +40,8 @@ object AppUpdateManager {
                 val release = releases.optJSONObject(index) ?: continue
                 if (release.optBoolean("draft") || release.optBoolean("prerelease")) continue
 
-                val tag = release.optString("tag_name").trim()
-                val latestVersion = tag.removePrefix("v")
-                if (latestVersion.isBlank() || !isNewer(latestVersion, BuildConfig.VERSION_NAME)) continue
-
+                // Identify Android releases by their APK asset before comparing versions.
+                // The repository also contains desktop releases with unrelated version numbers.
                 val assets = release.optJSONArray("assets") ?: continue
                 var apkUrl: String? = null
                 for (assetIndex in 0 until assets.length()) {
@@ -55,6 +53,10 @@ object AppUpdateManager {
                 }
                 val safeUrl = apkUrl ?: continue
                 if (!safeUrl.startsWith("https://github.com/")) continue
+
+                val tag = release.optString("tag_name").trim()
+                val latestVersion = tag.removePrefix("v")
+                if (latestVersion.isBlank() || !isNewer(latestVersion, BuildConfig.VERSION_NAME)) continue
 
                 return@withContext AppUpdate(
                     version = latestVersion,
