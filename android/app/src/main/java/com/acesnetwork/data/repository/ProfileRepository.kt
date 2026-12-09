@@ -20,7 +20,16 @@ data class AccountProfile(
     @SerialName("banner_path") val bannerPath: String? = null,
     val preference: String = "Gaming",
     @SerialName("preference_enabled") val preferenceEnabled: Boolean = true,
-    @SerialName("preference_joined_at") val preferenceJoinedAt: String? = null
+    @SerialName("preference_joined_at") val preferenceJoinedAt: String? = null,
+    val title: String = "",
+    val website: String = "",
+    val location: String = "",
+    val pronouns: String = "",
+    @SerialName("status_message") val statusMessage: String = "",
+    @SerialName("theme_color") val themeColor: String = "purple",
+    val github: String = "",
+    val twitter: String = "",
+    val discord: String = ""
 )
 
 class ProfileRepository(private val supabase: SupabaseClient) {
@@ -75,18 +84,33 @@ class ProfileRepository(private val supabase: SupabaseClient) {
         }
     }
 
-    suspend fun update(userId: String, displayName: String, username: String, bio: String, preference: String, preferenceEnabled: Boolean) {
+    suspend fun update(
+        userId: String, displayName: String, username: String, bio: String,
+        preference: String, preferenceEnabled: Boolean, title: String, website: String,
+        location: String, pronouns: String, statusMessage: String, themeColor: String,
+        github: String, twitter: String, discord: String
+    ) {
         require(displayName.isNotBlank()) { "Display name cannot be empty." }
         require(preference in setOf("Gaming", "Developers", "Crypto", "Novels & Study", "Latest News")) { "Choose a valid Aces community." }
         require(username.matches(Regex("^[A-Za-z0-9_]{3,24}$"))) {
             "Username must be 3–24 characters and use only letters, numbers or underscores."
         }
         supabase.postgrest.rpc("set_my_username", SetUsernameParams(username.trim().lowercase()))
+        require(themeColor in setOf("cyan", "purple", "emerald", "amber", "rose")) { "Choose a valid profile accent." }
         supabase.from("profiles").update({
             set("display_name", displayName.trim())
             set("bio", bio.trim())
             set("preference", preference)
             set("preference_enabled", preferenceEnabled)
+            set("title", title.trim())
+            set("website", website.trim())
+            set("location", location.trim())
+            set("pronouns", pronouns.trim())
+            set("status_message", statusMessage.trim())
+            set("theme_color", themeColor)
+            set("github", github.trim())
+            set("twitter", twitter.trim())
+            set("discord", discord.trim())
         }) {
             filter { eq("id", userId) }
         }
