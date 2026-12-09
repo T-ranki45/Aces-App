@@ -34,7 +34,7 @@
 | Explore | ExploreView | Supabase profile discovery and follow/unfollow wired | Post/server search, recommendations and richer profile cards |
 | Servers | ServersView | Supabase server discovery, join, channels and channel messaging wired | Create/manage channels, realtime, reactions, attachments and moderation |
 | Direct messages | MessagesView | Supabase thread creation, participant-scoped inbox, latest-message previews, inbox search by name/username/message, unread badges, automatic 4-second open-chat refresh and 12-second inbox refresh | True Supabase push realtime, media, reactions and delivery state |
-| Profile | ProfileView, ProfileSwitcherModal | Supabase profile load/update and sign-out wired; avatar and banner pickers upload to private storage, persist owned object paths and render signed media URLs; follower/following counts open live member lists | Profile posts, badges, profile switching and account settings |
+| Profile | ProfileView, ProfileSwitcherModal | Supabase profile load/update and sign-out wired; avatar and banner pickers upload to private storage, persist owned object paths and render signed media URLs; follower/following counts open live member lists; profile displays the account's latest posts with signed media previews | Badges, profile switching and account settings |
 | Notifications | Web notification affordances | Supabase-backed notification list and mark-read panel added | Actor context, deep links, realtime updates and push-token lifecycle |
 | Installation/update | InstallAppModal | Debug APK workflow and update foundation exist | Latest APK build verification, release signing continuity, update recovery and real-device installation test |
 
@@ -48,7 +48,8 @@
 - Added native poll composer with 2–6 distinct options, persisted to `posts`, `polls` and `poll_options`; feed cards load vote totals and the signed-in user's selection, display result bars after voting, and allow a user to change their vote.
 - Connected the notification panel to the recipient-scoped notifications table and mark-read operation.
 - Updated auth, profile and messaging screens to use the shared ACES palette.
-- Added profile avatar and cover image selection, 5 MB image validation, uploads to the private `aces-avatars` bucket, profile-path persistence and signed-URL rendering. The profile screen is vertically scrollable for smaller devices. Follower and following lists load the linked member profiles from Supabase.
+- Added profile avatar and cover image selection, 5 MB image validation, uploads to the private `aces-avatars` bucket, profile-path persistence and signed-URL rendering. The profile screen is vertically scrollable for smaller devices. Follower and following lists load linked member profiles from Supabase.
+- Added an author-scoped feed query and a native profile activity section that displays the user's latest 30 posts, media previews, like totals and comment totals.
 - Fixed the Compose border import and Supabase Kotlin Storage upload call identified by CI.
 - Kept the web source and Firebase implementation intact. No Ace_Edu files were touched.
 
