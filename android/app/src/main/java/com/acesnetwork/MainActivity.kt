@@ -211,6 +211,8 @@ class MainActivity : ComponentActivity() {
 private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
     val supabaseClient = remember { SupabaseClientProvider.createClient() }
     var isAuthenticated by remember { mutableStateOf(false) }
+    var currentUserId by remember { mutableStateOf<String?>(null) }
+    var currentUserEmail by remember { mutableStateOf("") }
     var authResolved by remember { mutableStateOf(supabaseClient == null) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var showNotifications by remember { mutableStateOf(false) }
@@ -233,10 +235,15 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
         client.auth.sessionStatus.collect { status ->
             when (status) {
                 is SessionStatus.Authenticated -> {
+                    val restoredSession = client.auth.currentSessionOrNull()
+                    currentUserId = restoredSession?.user?.id
+                    currentUserEmail = restoredSession?.user?.email.orEmpty()
                     isAuthenticated = true
                     authResolved = true
                 }
                 is SessionStatus.NotAuthenticated -> {
+                    currentUserId = null
+                    currentUserEmail = ""
                     isAuthenticated = false
                     authResolved = true
                 }
@@ -251,11 +258,20 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
         }
     }
     val session = supabaseClient?.auth?.currentSessionOrNull()
-    var communityPreference by remember(session?.user?.id) { mutableStateOf(runCatching {
+    LaunchedEffect(supabaseClient) {
+        val restoredSession = supabaseClient?.auth?.currentSessionOrNull()
+        if (restoredSession != null) {
+            currentUserId = restoredSession.user?.id
+            currentUserEmail = restoredSession.user?.email.orEmpty()
+            isAuthenticated = restoredSession.user?.id != null
+            authResolved = true
+        }
+    }
+    var communityPreference by remember(currentUserId) { mutableStateOf(runCatching {
         session?.user?.userMetadata?.get("preference")?.jsonPrimitive?.contentOrNull
     }.getOrNull()) }
-    LaunchedEffect(session?.user?.id) {
-        val userId = session?.user?.id ?: return@LaunchedEffect
+    LaunchedEffect(currentUserId) {
+        val userId = currentUserId ?: return@LaunchedEffect
         val client = supabaseClient ?: return@LaunchedEffect
         runCatching { ProfileRepository(client).load(userId).preference }
             .onSuccess { communityPreference = it }
@@ -312,7 +328,13 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
             } else if (supabaseClient != null && !isAuthenticated) {
                 AuthScreen(
                     repository = remember(supabaseClient) { SupabaseAuthRepository(supabaseClient) },
-                    onAuthenticated = { isAuthenticated = true }
+                    onAuthenticated = {
+                        val signedInSession = supabaseClient.auth.currentSessionOrNull()
+                        currentUserId = signedInSession?.user?.id
+                        currentUserEmail = signedInSession?.user?.email.orEmpty()
+                        isAuthenticated = currentUserId != null
+                        authResolved = true
+                    }
                 )
             } else Column(
                 Modifier.fillMaxSize()
@@ -373,10 +395,10 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                         ) else HomeScreen()
                         1 -> if (supabaseClient != null && isAuthenticated) ServersScreen(communityRepository!!, communityPreference ?: "Gaming") else PlaceholderScreen("Servers")
                         2 -> if (supabaseClient != null && isAuthenticated) ExploreScreen(communityRepository!!) else PlaceholderScreen("Explore")
-                        3 -> if (supabaseClient != null && isAuthenticated && session?.user?.id != null) {
+                        3 -> if (supabaseClient != null && isAuthenticated && currentUserId != null) {
                             MessagesScreen(
                                 repository = remember(supabaseClient) { MessagesRepository(supabaseClient) },
-                                currentUserId = session.user!!.id
+                                currentUserId = currentUserId!!
                             )
                         } else PlaceholderScreen("Messages")
                         4 -> if (supabaseClient != null && isAuthenticated && session?.user?.id != null) {
@@ -384,14 +406,17 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                                 repository = remember(supabaseClient) { ProfileRepository(supabaseClient) },
                                 mediaRepository = remember(supabaseClient) { MediaStorageRepository(supabaseClient) },
                                 feedRepository = remember(supabaseClient) { FeedRepository(supabaseClient) },
-                                userId = session.user!!.id,
-                                email = session.user?.email.orEmpty(),
+                                userId = currentUserId!!,
+                                email = currentUserEmail,
                                 onCommunityChanged = { communityPreference = it },
                                 onSignOut = {
                                     scope.launch {
                                         try {
                                             supabaseClient.auth.signOut()
+                                            currentUserId = null
+                                            currentUserEmail = ""
                                             isAuthenticated = false
+                                            authResolved = true
                                             selectedTab = 0
                                         } catch (_: Exception) { }
                                     }
