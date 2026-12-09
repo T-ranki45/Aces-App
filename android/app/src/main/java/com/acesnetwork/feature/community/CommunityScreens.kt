@@ -52,6 +52,9 @@ private val HubCard = RoundedCornerShape(20.dp)
 fun ExploreScreen(repository: CommunityRepository) {
     var profiles by remember { mutableStateOf<List<AccountProfile>>(emptyList()) }
     var following by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var incomingRequests by remember { mutableStateOf<List<com.acesnetwork.data.repository.FriendRequestRecord>>(emptyList()) }
+    var incomingProfiles by remember { mutableStateOf<Map<String, AccountProfile>>(emptyMap()) }
+    var outgoingRequestIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var query by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("Discover") }
     var loading by remember { mutableStateOf(true) }
@@ -67,6 +70,11 @@ fun ExploreScreen(repository: CommunityRepository) {
         try {
             profiles = repository.loadExploreProfiles()
             following = repository.loadFollowingIds()
+            incomingRequests = repository.loadIncomingFriendRequests()
+            incomingProfiles = incomingRequests.mapNotNull { request ->
+                runCatching { request.senderId to repository.loadProfile(request.senderId) }.getOrNull()
+            }.toMap()
+            outgoingRequestIds = repository.loadOutgoingFriendRequestIds()
         } catch (e: Exception) {
             error = e.message ?: "Could not load people right now."
         } finally {
@@ -239,15 +247,21 @@ fun ExploreScreen(repository: CommunityRepository) {
                                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
                                         fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 }
+                            } else if (profile.id in outgoingRequestIds) {
+                                Surface(color = Color(0x223A3150), shape = RoundedCornerShape(30.dp)) {
+                                    Text("Requested", color = AcesColors.PurpleSoft,
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                                        fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                }
                             } else {
                                 Button(
                                     enabled = profile.id !in busyIds,
                                     onClick = {
                                         scope.launch {
                                             busyIds = busyIds + profile.id
-                                            runCatching { repository.followUser(profile.id) }
-                                                .onSuccess { following = following + profile.id }
-                                                .onFailure { error = it.message ?: "Could not connect right now." }
+                                            runCatching { repository.sendFriendRequest(profile.id) }
+                                                .onSuccess { outgoingRequestIds = outgoingRequestIds + profile.id }
+                                                .onFailure { error = it.message ?: "Could not send friend request." }
                                             busyIds = busyIds - profile.id
                                         }
                                     }
