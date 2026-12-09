@@ -261,6 +261,38 @@ class CommunityRepository(private val supabase: SupabaseClient) {
             limit(100)
         }.decodeList()
 
+    suspend fun loadAcceptedFriendRequests(): List<FriendRequestRecord> {
+        val uid = userId()
+        val sent = supabase.from("friend_requests").select {
+            filter {
+                eq("sender_id", uid)
+                eq("status", "accepted")
+            }
+            order("responded_at", Order.DESCENDING)
+            limit(500)
+        }.decodeList<FriendRequestRecord>()
+        val received = supabase.from("friend_requests").select {
+            filter {
+                eq("recipient_id", uid)
+                eq("status", "accepted")
+            }
+            order("responded_at", Order.DESCENDING)
+            limit(500)
+        }.decodeList<FriendRequestRecord>()
+        return (sent + received).distinctBy { it.id }
+    }
+
+    suspend fun endFriendship(requestId: String) {
+        supabase.from("friend_requests").update({
+            set("status", "cancelled")
+        }) {
+            filter {
+                eq("id", requestId)
+                eq("status", "accepted")
+            }
+        }
+    }
+
     suspend fun loadOutgoingFriendRequestIds(): Set<String> =
         supabase.from("friend_requests").select {
             filter {
