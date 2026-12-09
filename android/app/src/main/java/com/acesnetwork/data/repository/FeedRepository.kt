@@ -99,6 +99,28 @@ class FeedRepository(private val supabase: SupabaseClient) {
 
     suspend fun loadProfilePosts(authorId: String): List<FeedPost> = loadPosts(authorId)
 
+    suspend fun loadSavedPosts(): List<FeedPost> {
+        val userId = supabase.auth.currentSessionOrNull()?.user?.id
+            ?: error("Sign in to view saved posts.")
+        val savedIds = supabase.from("bookmarks").select {
+            filter { eq("user_id", userId) }
+            limit(1000)
+        }.decodeList<BookmarkRecord>().map { it.postId }.toSet()
+        if (savedIds.isEmpty()) return emptyList()
+        return loadPosts(null).filter { it.id in savedIds }
+    }
+
+    suspend fun loadLikedPosts(): List<FeedPost> {
+        val userId = supabase.auth.currentSessionOrNull()?.user?.id
+            ?: error("Sign in to view liked posts.")
+        val likedIds = supabase.from("post_likes").select {
+            filter { eq("user_id", userId) }
+            limit(1000)
+        }.decodeList<PostLikeRecord>().map { it.postId }.toSet()
+        if (likedIds.isEmpty()) return emptyList()
+        return loadPosts(null).filter { it.id in likedIds }
+    }
+
     private suspend fun loadPosts(authorId: String?): List<FeedPost> {
         val posts = supabase.from("posts").select {
             if (authorId != null) filter { eq("author_id", authorId) }
