@@ -77,7 +77,7 @@ fun ProfileScreen(
             isUploadingMedia = true
             error = null
             try {
-                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Could not read image.")
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IllegalStateException("Could not read image.")
                 require(bytes.size <= 5 * 1024 * 1024) { "Choose an image smaller than 5 MB." }
                 val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
                 require(mime.startsWith("image/")) { "Please select an image." }
