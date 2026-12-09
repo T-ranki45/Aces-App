@@ -245,6 +245,12 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
     var communityPreference by remember(session?.user?.id) { mutableStateOf(runCatching {
         session?.user?.userMetadata?.get("preference")?.jsonPrimitive?.contentOrNull
     }.getOrNull()) }
+    LaunchedEffect(session?.user?.id) {
+        val userId = session?.user?.id ?: return@LaunchedEffect
+        val client = supabaseClient ?: return@LaunchedEffect
+        runCatching { ProfileRepository(client).load(userId).preference }
+            .onSuccess { communityPreference = it }
+    }
     val communityIdentity = remember(session?.user?.id, communityPreference) {
         CommunityIdentity.fromPreference(communityPreference)
     }
@@ -356,7 +362,7 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                             mediaRepository = remember(supabaseClient) { MediaStorageRepository(supabaseClient) },
                             community = communityIdentity
                         ) else HomeScreen()
-                        1 -> if (supabaseClient != null && isAuthenticated) ServersScreen(communityRepository!!) else PlaceholderScreen("Servers")
+                        1 -> if (supabaseClient != null && isAuthenticated) ServersScreen(communityRepository!!, communityPreference ?: "Gaming") else PlaceholderScreen("Servers")
                         2 -> if (supabaseClient != null && isAuthenticated) ExploreScreen(communityRepository!!) else PlaceholderScreen("Explore")
                         3 -> if (supabaseClient != null && isAuthenticated && session?.user?.id != null) {
                             MessagesScreen(
