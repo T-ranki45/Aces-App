@@ -53,9 +53,13 @@ fun ExploreScreen(repository: CommunityRepository) {
     var profiles by remember { mutableStateOf<List<AccountProfile>>(emptyList()) }
     var following by remember { mutableStateOf<Set<String>>(emptySet()) }
     var query by remember { mutableStateOf("") }
+    var selectedFilter by remember { mutableStateOf("Discover") }
     var loading by remember { mutableStateOf(true) }
+    var busyIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var dismissedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     suspend fun refresh() {
         loading = true
@@ -64,7 +68,7 @@ fun ExploreScreen(repository: CommunityRepository) {
             profiles = repository.loadExploreProfiles()
             following = repository.loadFollowingIds()
         } catch (e: Exception) {
-            error = e.message ?: "Could not load Explore."
+            error = e.message ?: "Could not load people right now."
         } finally {
             loading = false
         }
@@ -72,73 +76,107 @@ fun ExploreScreen(repository: CommunityRepository) {
     LaunchedEffect(repository) { refresh() }
 
     val normalizedQuery = query.trim().removePrefix("@").lowercase()
-    val visible = profiles.filter {
-        normalizedQuery.isBlank() ||
-            it.displayName.lowercase().contains(normalizedQuery) ||
-            it.username.orEmpty().lowercase().contains(normalizedQuery)
+    val visible = profiles.filter { profile ->
+        profile.id !in dismissedIds &&
+            (selectedFilter != "Following" || profile.id in following) &&
+            (normalizedQuery.isBlank() ||
+                profile.displayName.lowercase().contains(normalizedQuery) ||
+                profile.username.orEmpty().lowercase().contains(normalizedQuery))
     }
 
     Column(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF120D1B), AcesColors.Background), endY = 460f))
-            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .background(Brush.verticalGradient(listOf(Color(0xFF120D1B), AcesColors.Background), endY = 520f))
+            .padding(horizontal = 16.dp)
     ) {
-        Surface(
-            color = Color.Transparent,
-            shape = RoundedCornerShape(24.dp),
-            modifier = Modifier.fillMaxWidth().border(1.dp, Color(0x449333EA), RoundedCornerShape(24.dp))
-        ) {
-            Box(
-                Modifier.background(Brush.linearGradient(listOf(Color(0xFF34204C), Color(0xFF191326), Color(0xFF111116))))
-                    .padding(18.dp)
-            ) {
-                Column {
-                    Text("DISCOVER ACES  ·  PEOPLE", color = AcesColors.PurpleSoft,
-                        fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-                    Spacer(Modifier.height(7.dp))
-                    Text("Find your people.", color = AcesColors.TextPrimary,
-                        fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp)
-                    Spacer(Modifier.height(5.dp))
-                    Text("Meet creators, follow interesting voices and grow your circle.",
-                        color = Color(0xFFC9C1D2), fontSize = 11.sp, lineHeight = 16.sp)
-                    Spacer(Modifier.height(13.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(color = Color(0x3322C58B), shape = RoundedCornerShape(30.dp)) {
-                            Text("✦  COMMUNITY", color = Color(0xFF9AE6C2),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Text("${profiles.size} members to discover", color = Color(0xFFB8AFC2), fontSize = 9.sp)
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("YOUR CIRCLE  ·  ACES NETWORK", color = AcesColors.PurpleSoft,
+                    fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
+                Spacer(Modifier.height(5.dp))
+                Text("Add friends", color = AcesColors.TextPrimary,
+                    fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp)
+                Text("Find people and build your community.", color = HubMuted, fontSize = 11.sp)
+            }
+            Surface(
+                color = Color(0xFF30213F), shape = CircleShape,
+                modifier = Modifier.size(42.dp).clickable {
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_TEXT, "Join me on Aces Network — let's connect!")
                     }
+                    context.startActivity(android.content.Intent.createChooser(send, "Invite friends"))
+                }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("↗", color = AcesColors.PurpleSoft, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
-
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(15.dp))
         OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            placeholder = { Text("Search people or @username…", color = AcesColors.TextMuted, fontSize = 12.sp) },
-            shape = RoundedCornerShape(16.dp)
+            value = query, onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(), singleLine = true,
+            placeholder = { Text("Search name or @username…", color = AcesColors.TextMuted, fontSize = 12.sp) },
+            shape = RoundedCornerShape(18.dp)
         )
-        Spacer(Modifier.height(13.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.weight(1f)) {
-                Text(if (normalizedQuery.isBlank()) "People you can follow" else "Search results",
-                    color = AcesColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text("${visible.size} profiles", color = HubMuted, fontSize = 10.sp)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Discover", "Following").forEach { filter ->
+                val active = selectedFilter == filter
+                Surface(
+                    color = if (active) Color(0xFF563477) else HubPanel,
+                    shape = RoundedCornerShape(30.dp),
+                    modifier = Modifier.clickable { selectedFilter = filter }
+                ) {
+                    Text(
+                        if (filter == "Following") "Following · ${following.size}" else "Discover",
+                        color = if (active) Color.White else HubMuted,
+                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
+                        fontSize = 10.sp, fontWeight = FontWeight.Bold
+                    )
+                }
             }
+            Spacer(Modifier.weight(1f))
             TextButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
                 Text("Refresh", color = AcesColors.PurpleSoft, fontSize = 10.sp)
             }
         }
+        Spacer(Modifier.height(9.dp))
+        Surface(
+            color = Color(0xFF241B30), shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, Color(0x555E3B7C), RoundedCornerShape(16.dp))
+                .clickable {
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_TEXT, "Join me on Aces Network — let's connect!")
+                    }
+                    context.startActivity(android.content.Intent.createChooser(send, "Invite friends"))
+                }
+        ) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(38.dp).background(Color(0xFF563477), CircleShape), contentAlignment = Alignment.Center) {
+                    Text("＋", color = Color.White, fontSize = 23.sp)
+                }
+                Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                    Text("Invite your friends", color = AcesColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Share Aces Network with your people", color = HubMuted, fontSize = 10.sp)
+                }
+                Text("Share  ›", color = AcesColors.PurpleSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(15.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(if (selectedFilter == "Following") "People you follow" else if (normalizedQuery.isBlank()) "People you may know" else "Search results",
+                    color = AcesColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("${visible.size} people", color = HubMuted, fontSize = 10.sp)
+            }
+        }
         error?.let {
             Surface(color = Color(0x33FB7185), shape = RoundedCornerShape(12.dp)) {
-                Text(it, color = Color(0xFFFFB4BE), fontSize = 11.sp,
-                    modifier = Modifier.padding(11.dp))
+                Text(it, color = Color(0xFFFFB4BE), fontSize = 11.sp, modifier = Modifier.padding(11.dp))
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -148,87 +186,75 @@ fun ExploreScreen(repository: CommunityRepository) {
             }
         } else {
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f)
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+                modifier = Modifier.weight(1f),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 18.dp)
             ) {
                 if (visible.isEmpty()) item {
                     EmptyHubCard(
-                        if (normalizedQuery.isBlank()) "No creators yet" else "No people found",
-                        if (normalizedQuery.isBlank()) "New members will appear here as they join Aces." else "Try a different name or username."
+                        if (normalizedQuery.isBlank()) "No people to show yet" else "No people found",
+                        if (selectedFilter == "Following") "People you follow will appear here." else "Try another name or username. New members will appear here as they join."
                     )
                 }
                 items(visible, key = { it.id }) { profile ->
-                    Surface(
-                        color = HubPanel,
-                        shape = HubCard,
-                        modifier = Modifier.fillMaxWidth()
-                            .border(1.dp, AcesColors.Border, HubCard)
-                    ) {
+                    Surface(color = HubPanel, shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, RoundedCornerShape(18.dp))) {
                         Row(
-                            Modifier.padding(horizontal = 13.dp, vertical = 14.dp),
+                            Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
-                                Modifier.size(48.dp)
-                                    .background(
-                                        Brush.linearGradient(listOf(AcesColors.Purple, AcesColors.Indigo, AcesColors.Pink)),
-                                        CircleShape
-                                    )
-                                    .padding(2.dp)
-                                    .background(AcesColors.BackgroundElevated, CircleShape),
+                                Modifier.size(49.dp).background(
+                                    Brush.linearGradient(listOf(AcesColors.Purple, AcesColors.Indigo, AcesColors.Pink)),
+                                    CircleShape
+                                ).padding(2.dp).background(AcesColors.BackgroundElevated, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    profile.displayName.take(1).ifBlank { "A" }.uppercase(),
-                                    color = AcesColors.PurpleSoft,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 17.sp
-                                )
+                                Text(profile.displayName.take(1).ifBlank { "A" }.uppercase(),
+                                    color = AcesColors.PurpleSoft, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
                             }
-                            Column(Modifier.weight(1f).padding(start = 11.dp, end = 8.dp)) {
-                                Text(
-                                    profile.displayName.ifBlank { "Aces member" },
-                                    color = AcesColors.TextPrimary,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    profile.username?.let { "@$it" } ?: "New member",
-                                    color = AcesColors.PurpleSoft,
-                                    fontSize = 10.sp
-                                )
+                            Column(Modifier.weight(1f).padding(start = 11.dp, end = 7.dp)) {
+                                Text(profile.displayName.ifBlank { "Aces member" }, color = AcesColors.TextPrimary,
+                                    fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                                Text(profile.username?.let { "@$it" } ?: "Aces member",
+                                    color = AcesColors.PurpleSoft, fontSize = 10.sp, maxLines = 1)
                                 if (profile.bio.isNotBlank()) {
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(profile.bio, color = HubMuted, fontSize = 10.sp, maxLines = 2)
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(profile.bio, color = HubMuted, fontSize = 9.sp, maxLines = 2)
                                 }
                             }
-                            if (following.contains(profile.id)) {
-                                Surface(
-                                    color = Color(0x2222C58B),
-                                    shape = RoundedCornerShape(30.dp),
-                                    modifier = Modifier.clickable {
+                            if (profile.id in following) {
+                                Surface(color = Color(0x2222C58B), shape = RoundedCornerShape(30.dp),
+                                    modifier = Modifier.clickable(enabled = profile.id !in busyIds) {
                                         scope.launch {
+                                            busyIds = busyIds + profile.id
                                             runCatching { repository.unfollowUser(profile.id) }
                                                 .onSuccess { following = following - profile.id }
-                                                .onFailure { error = it.message }
+                                                .onFailure { error = it.message ?: "Could not update connection." }
+                                            busyIds = busyIds - profile.id
                                         }
-                                    }
-                                ) {
-                                    Text("Following ✓", color = Color(0xFF9AE6C2),
-                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                                    }) {
+                                    Text(if (profile.id in busyIds) "…" else "Following ✓",
+                                        color = Color(0xFF9AE6C2),
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
                                         fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 }
                             } else {
                                 Button(
+                                    enabled = profile.id !in busyIds,
                                     onClick = {
                                         scope.launch {
+                                            busyIds = busyIds + profile.id
                                             runCatching { repository.followUser(profile.id) }
                                                 .onSuccess { following = following + profile.id }
-                                                .onFailure { error = it.message }
+                                                .onFailure { error = it.message ?: "Could not connect right now." }
+                                            busyIds = busyIds - profile.id
                                         }
                                     }
-                                ) { Text("Follow", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                                ) { Text(if (profile.id in busyIds) "…" else "+ Add", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                            }
+                            TextButton(onClick = { dismissedIds = dismissedIds + profile.id }) {
+                                Text("×", color = HubMuted, fontSize = 17.sp)
                             }
                         }
                     }
