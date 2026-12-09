@@ -1,4 +1,5 @@
 name: Build Aces Network Android APK
+# Rebuilds the native app on Android source changes; compilation errors must fail the job.
 
 on:
   workflow_dispatch:
@@ -66,8 +67,9 @@ jobs:
           for attempt in 1 2 3; do
             if gradle --no-daemon --max-workers=2 :app:assembleDebug :app:assembleRelease; then
               exit 0
+            else
+              status=$?
             fi
-            status=$?
             if [ "$attempt" -lt 3 ]; then
               delay=$((attempt * 30))
               echo "Gradle dependency/build attempt $attempt failed (exit $status). Retrying in ${delay}s..."
