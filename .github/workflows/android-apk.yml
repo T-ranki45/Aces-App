@@ -61,7 +61,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          ANDROID_VERSION_NAME: "0.1.${{ github.run_number }}"
+          ANDROID_VERSION_NAME: "1.1.${{ github.run_number }}"
         run: |
           export ANDROID_VERSION_CODE=$(( $(git rev-list --count HEAD) * 10 + 9 ))
           for attempt in 1 2 3; do
@@ -100,9 +100,9 @@ jobs:
       - name: Publish automatic in-app update
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.${{ github.run_number }}
+          tag_name: v1.1.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: Aces Network v0.1.${{ github.run_number }}
+          name: Aces Network v1.1.${{ github.run_number }}
           generate_release_notes: true
           make_latest: false
           files: android/app/build/outputs/apk/release/aces-network-update.apk
