@@ -84,7 +84,6 @@ fun ExploreScreen(repository: CommunityRepository) {
             loading = false
         }
     }
-    LaunchedEffect(repository, preference) { selectedServer = null; selectedChannel = null; channels = emptyList(); refresh() }
 
     val normalizedQuery = query.trim().removePrefix("@").lowercase()
     val sourceProfiles = if (selectedFilter == "Friends") friendConnections.map { it.profile } else profiles
@@ -394,6 +393,14 @@ fun ServersScreen(repository: CommunityRepository, preference: String) {
             loading = false
         }
     }
+    LaunchedEffect(repository, preference) {
+        selectedServer = null
+        selectedChannel = null
+        channels = emptyList()
+        messages = emptyList()
+        refresh()
+    }
+
     LaunchedEffect(repository) { refresh() }
 
     Column(Modifier.fillMaxSize().background(AcesColors.Background).padding(horizontal = 16.dp, vertical = 16.dp)) {
