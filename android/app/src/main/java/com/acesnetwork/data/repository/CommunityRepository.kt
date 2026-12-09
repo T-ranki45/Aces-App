@@ -289,6 +289,13 @@ class CommunityRepository(private val supabase: SupabaseClient) {
         }
     }
 
+    suspend fun loadProfile(profileId: String): AccountProfile =
+        supabase.from("profiles").select {
+            filter { eq("id", profileId) }
+            limit(1)
+        }.decodeList<AccountProfile>().firstOrNull()
+            ?: error("This Aces member profile is unavailable.")
+
     suspend fun loadExploreProfiles(): List<AccountProfile> =
         supabase.from("profiles").select {
             order("display_name", Order.ASCENDING)
