@@ -183,7 +183,7 @@ fun ExploreScreen(repository: CommunityRepository) {
                 Text("${incomingRequests.size} pending", color = AcesColors.PurpleSoft, fontSize = 10.sp)
             }
             Spacer(Modifier.height(8.dp))
-            incomingRequests.forEach { request ->
+            incomingRequests.take(3).forEach { request ->
                 val sender = incomingProfiles[request.senderId]
                 Surface(color = HubPanel, shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, RoundedCornerShape(16.dp))) {
@@ -204,7 +204,6 @@ fun ExploreScreen(repository: CommunityRepository) {
                                 runCatching { repository.respondToFriendRequest(request.id, true) }
                                     .onSuccess {
                                         incomingRequests = incomingRequests.filterNot { it.id == request.id }
-                                        following = following + request.senderId
                                     }
                                     .onFailure { error = it.message ?: "Could not accept request." }
                                 busyIds = busyIds - request.id
