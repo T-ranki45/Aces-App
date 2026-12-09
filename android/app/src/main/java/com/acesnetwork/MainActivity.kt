@@ -218,7 +218,16 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
     val scope = rememberCoroutineScope()
     var availableUpdate by remember { mutableStateOf<AppUpdate?>(null) }
     var updateStatus by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { availableUpdate = runCatching { AppUpdateManager.findUpdate() }.getOrNull() }
+    LaunchedEffect(Unit) {
+        // Re-check while the app is open instead of doing a single startup lookup.
+        while (true) {
+            val discovered = runCatching { AppUpdateManager.findUpdate() }.getOrNull()
+            if (discovered != null && (availableUpdate == null || availableUpdate?.version != discovered.version)) {
+                availableUpdate = discovered
+            }
+            kotlinx.coroutines.delay(30 * 60 * 1000L)
+        }
+    }
     LaunchedEffect(supabaseClient) {
         val client = supabaseClient ?: return@LaunchedEffect
         client.auth.sessionStatus.collect { status ->
