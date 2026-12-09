@@ -63,7 +63,8 @@ fun ProfileScreen(
     feedRepository: FeedRepository,
     userId: String,
     email: String,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    onCommunityChanged: (String) -> Unit = {}
 ) {
     var displayName by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
@@ -279,6 +280,7 @@ fun ProfileScreen(
                             notice = null
                             try {
                                 repository.update(userId, displayName, username, bio, preference, preferenceEnabled)
+                                onCommunityChanged(preference)
                                 notice = "Profile changes saved."
                             } catch (exception: Exception) {
                                 error = exception.message ?: "Could not save your profile."
@@ -345,7 +347,7 @@ fun ProfileScreen(
             }
             if (remainingDays > 0) {
                 Text("Community changes are locked for $remainingDays more day(s). You can still update your other profile details.",
-                    color = AcesColors.Warning, fontSize = 10.sp)
+                    color = AcesColors.PurpleSoft, fontSize = 10.sp)
             } else {
                 Text("A 30-day membership period starts when you change communities.", color = ProfileMuted, fontSize = 10.sp)
             }
