@@ -1,6 +1,6 @@
 # Aces Network Android updates
 
-Aces Network checks the latest public GitHub Release when the app opens. After a successful Android CI build on `feat/native-android-foundation`, CI now builds both the test APK and a signed release APK, then publishes the release APK as `aces-network-update.apk`. The installed app detects that release on its next launch and offers **Download & install**. You do not need to visit GitHub to fetch each update.
+Aces Network checks the latest public GitHub Release when the app opens. After a successful Android CI build on `feat/native-android-foundation`, CI now builds both the test APK and a signed release APK, then publishes the release APK as `aces-network-update.apk`. The installed app scans recent releases for the newest stable release containing the Android APK asset (rather than relying on GitHub's global latest release, which may belong to the desktop app). It detects that release on its next launch and offers **Download & install**. You do not need to visit GitHub to fetch each update.
 
 ## One-time signing setup
 
@@ -23,7 +23,7 @@ Keep the keystore and both passwords private and backed up. Never commit them to
 4. Open Aces Network again while connected to the internet. It checks the latest stable release and displays the update prompt when a newer version is available.
 5. Tap **Download & install**. Android downloads the update and opens its normal package installer.
 
-Each successful workflow run gets an increasing release version. The app's updater reads the latest stable release and downloads the exact `aces-network-update.apk` asset. The GitHub Release is the delivery channel behind the in-app experience; users do not have to open GitHub themselves.
+Each successful workflow run gets an increasing release version. The app's updater reads the latest stable release and downloads the exact `aces-network-update.apk` asset. The Android release is kept separate from the repository's global latest release so it does not interfere with the desktop app's releases. GitHub Releases is only the delivery channel behind the in-app experience; users do not have to open GitHub themselves.
 
 ## Android's installation permission
 
