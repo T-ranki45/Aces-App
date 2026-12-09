@@ -55,6 +55,7 @@ fun ExploreScreen(repository: CommunityRepository) {
     var incomingRequests by remember { mutableStateOf<List<com.acesnetwork.data.repository.FriendRequestRecord>>(emptyList()) }
     var incomingProfiles by remember { mutableStateOf<Map<String, AccountProfile>>(emptyMap()) }
     var outgoingRequestIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var friendConnections by remember { mutableStateOf<List<com.acesnetwork.data.repository.FriendConnection>>(emptyList()) }
     var query by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("Discover") }
     var loading by remember { mutableStateOf(true) }
@@ -75,6 +76,7 @@ fun ExploreScreen(repository: CommunityRepository) {
                 runCatching { request.senderId to repository.loadProfile(request.senderId) }.getOrNull()
             }.toMap()
             outgoingRequestIds = repository.loadOutgoingFriendRequestIds()
+            friendConnections = repository.loadFriendConnections()
         } catch (e: Exception) {
             error = e.message ?: "Could not load people right now."
         } finally {
@@ -84,7 +86,8 @@ fun ExploreScreen(repository: CommunityRepository) {
     LaunchedEffect(repository) { refresh() }
 
     val normalizedQuery = query.trim().removePrefix("@").lowercase()
-    val visible = profiles.filter { profile ->
+    val sourceProfiles = if (selectedFilter == "Friends") friendConnections.map { it.profile } else profiles
+    val visible = sourceProfiles.filter { profile ->
         profile.id !in dismissedIds &&
             (selectedFilter != "Following" || profile.id in following) &&
             (normalizedQuery.isBlank() ||
@@ -131,7 +134,7 @@ fun ExploreScreen(repository: CommunityRepository) {
         )
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Discover", "Following").forEach { filter ->
+            listOf("Discover", "Following", "Friends").forEach { filter ->
                 val active = selectedFilter == filter
                 Surface(
                     color = if (active) Color(0xFF563477) else HubPanel,
@@ -139,7 +142,11 @@ fun ExploreScreen(repository: CommunityRepository) {
                     modifier = Modifier.clickable { selectedFilter = filter }
                 ) {
                     Text(
-                        if (filter == "Following") "Following · ${following.size}" else "Discover",
+                        when (filter) {
+                            "Following" -> "Following · ${following.size}"
+                            "Friends" -> "Friends · ${friendConnections.size}"
+                            else -> "Discover"
+                        },
                         color = if (active) Color.White else HubMuted,
                         modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
                         fontSize = 10.sp, fontWeight = FontWeight.Bold
@@ -229,7 +236,11 @@ fun ExploreScreen(repository: CommunityRepository) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(if (selectedFilter == "Following") "People you follow" else if (normalizedQuery.isBlank()) "People you may know" else "Search results",
+                Text(when (selectedFilter) {
+                    "Following" -> "People you follow"
+                    "Friends" -> "Your friends"
+                    else -> if (normalizedQuery.isBlank()) "People you may know" else "Search results"
+                },
                     color = AcesColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text("${visible.size} people", color = HubMuted, fontSize = 10.sp)
             }
@@ -253,7 +264,11 @@ fun ExploreScreen(repository: CommunityRepository) {
                 if (visible.isEmpty()) item {
                     EmptyHubCard(
                         if (normalizedQuery.isBlank()) "No people to show yet" else "No people found",
-                        if (selectedFilter == "Following") "People you follow will appear here." else "Try another name or username. New members will appear here as they join."
+                        when (selectedFilter) {
+                            "Following" -> "People you follow will appear here."
+                            "Friends" -> "Accepted friend connections will appear here."
+                            else -> "Try another name or username. New members will appear here as they join."
+                        }
                     )
                 }
                 items(visible, key = { it.id }) { profile ->
@@ -283,7 +298,28 @@ fun ExploreScreen(repository: CommunityRepository) {
                                     Text(profile.bio, color = HubMuted, fontSize = 9.sp, maxLines = 2)
                                 }
                             }
-                            if (profile.id in following) {
+                            if (selectedFilter == "Friends") {
+                                val connection = friendConnections.firstOrNull { it.profile.id == profile.id }
+                                Surface(color = Color(0x223A3150), shape = RoundedCornerShape(30.dp),
+                                    modifier = Modifier.clickable(enabled = connection != null && profile.id !in busyIds) {
+                                        connection?.let { friend ->
+                                            scope.launch {
+                                                busyIds = busyIds + profile.id
+                                                runCatching { repository.endFriendship(friend.requestId) }
+                                                    .onSuccess {
+                                                        friendConnections = friendConnections.filterNot { it.requestId == friend.requestId }
+                                                    }
+                                                    .onFailure { error = it.message ?: "Could not remove friend." }
+                                                busyIds = busyIds - profile.id
+                                            }
+                                        }
+                                    }) {
+                                    Text(if (profile.id in busyIds) "…" else "Friends · Remove",
+                                        color = AcesColors.PurpleSoft,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                        fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                }
+                            } else if (profile.id in following) {
                                 Surface(color = Color(0x2222C58B), shape = RoundedCornerShape(30.dp),
                                     modifier = Modifier.clickable(enabled = profile.id !in busyIds) {
                                         scope.launch {
