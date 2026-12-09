@@ -96,6 +96,7 @@ fun ProfileScreen(
     var likedPosts by remember { mutableStateOf<List<FeedPost>>(emptyList()) }
     var activityTab by remember { mutableStateOf("Posts") }
     var isEditingProfile by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var activityView by remember { mutableStateOf("Feed") }
     var isLoadingPosts by remember { mutableStateOf(true) }
     var postMediaUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -180,8 +181,9 @@ fun ProfileScreen(
                 Text("Profile", color = AcesColors.TextPrimary, fontSize = 27.sp,
                     fontWeight = FontWeight.ExtraBold, letterSpacing = (-.6).sp)
             }
-            TextButton(onClick = onSignOut) {
-                Text("Sign out", color = ProfileMuted, fontSize = 11.sp)
+            TextButton(onClick = { showSettings = true }) {
+                Text("⚙  Settings", color = AcesColors.PurpleSoft, fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -600,6 +602,59 @@ fun ProfileScreen(
     }
         }
 
+    if (showSettings) {
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+            title = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Settings", color = AcesColors.TextPrimary, fontWeight = FontWeight.ExtraBold)
+                    Text("Manage your account and session.", color = ProfileMuted, fontSize = 11.sp)
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Surface(color = AcesColors.BackgroundElevated, shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, RoundedCornerShape(14.dp))) {
+                        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("ACCOUNT", color = AcesColors.PurpleSoft, fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                            Text(displayName.ifBlank { "Aces member" }, color = AcesColors.TextPrimary,
+                                fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(email, color = ProfileMuted, fontSize = 11.sp)
+                        }
+                    }
+                    Surface(color = AcesColors.BackgroundElevated, shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, RoundedCornerShape(14.dp))) {
+                        Row(Modifier.fillMaxWidth().clickable { showSettings = false; isEditingProfile = true }
+                            .padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Profile details", color = AcesColors.TextPrimary, fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold)
+                                Text("Edit your name, bio and social links", color = ProfileMuted, fontSize = 10.sp)
+                            }
+                            Text("›", color = AcesColors.PurpleSoft, fontSize = 22.sp)
+                        }
+                    }
+                    Text("SESSION", color = AcesColors.PurpleSoft, fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    Text("Signing out will end your current session on this device.",
+                        color = ProfileMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = onSignOut) {
+                    Text("Sign out", color = AcesColors.Danger, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSettings = false }) {
+                    Text("Done", color = AcesColors.PurpleSoft)
+                }
+            },
+            containerColor = AcesColors.Surface
+        )
+    }
+
     followDialogTitle?.let { title ->
         AlertDialog(
             onDismissRequest = { followDialogTitle = null },
@@ -636,18 +691,6 @@ fun ProfileScreen(
         error?.let { Text(it, color = Color(0xFFFF9B9B), fontSize = 11.sp) }
         notice?.let { Text(it, color = AcesColors.Emerald, fontSize = 11.sp) }
 
-        Surface(color = AcesColors.BackgroundElevated, shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, RoundedCornerShape(18.dp))) {
-            Row(Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Session", color = AcesColors.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                    Text("Sign out of this device", color = ProfileMuted, fontSize = 10.sp)
-                }
-                TextButton(onClick = onSignOut) {
-                    Text("Sign out", color = AcesColors.Danger, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                }
-            }
-        }
+
     }
 }
