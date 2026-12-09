@@ -175,6 +175,59 @@ fun ExploreScreen(repository: CommunityRepository) {
             }
         }
         Spacer(Modifier.height(15.dp))
+        if (selectedFilter == "Discover" && normalizedQuery.isBlank() && incomingRequests.isNotEmpty()) {
+            Spacer(Modifier.height(13.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Added me", color = AcesColors.TextPrimary, fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("${incomingRequests.size} pending", color = AcesColors.PurpleSoft, fontSize = 10.sp)
+            }
+            Spacer(Modifier.height(8.dp))
+            incomingRequests.forEach { request ->
+                val sender = incomingProfiles[request.senderId]
+                Surface(color = HubPanel, shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, RoundedCornerShape(16.dp))) {
+                    Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(43.dp).background(Color(0xFF493354), CircleShape), contentAlignment = Alignment.Center) {
+                            Text(sender?.displayName?.take(1)?.uppercase() ?: "A", color = Color.White,
+                                fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        }
+                        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                            Text(sender?.displayName ?: "Aces member", color = AcesColors.TextPrimary,
+                                fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(sender?.username?.let { "@$it" } ?: "Wants to connect with you",
+                                color = HubMuted, fontSize = 10.sp, maxLines = 1)
+                        }
+                        Button(onClick = {
+                            scope.launch {
+                                busyIds = busyIds + request.id
+                                runCatching { repository.respondToFriendRequest(request.id, true) }
+                                    .onSuccess {
+                                        incomingRequests = incomingRequests.filterNot { it.id == request.id }
+                                        following = following + request.senderId
+                                    }
+                                    .onFailure { error = it.message ?: "Could not accept request." }
+                                busyIds = busyIds - request.id
+                            }
+                        }, enabled = request.id !in busyIds) {
+                            Text(if (request.id in busyIds) "…" else "Accept", fontSize = 10.sp)
+                        }
+                        TextButton(onClick = {
+                            scope.launch {
+                                busyIds = busyIds + request.id
+                                runCatching { repository.respondToFriendRequest(request.id, false) }
+                                    .onSuccess { incomingRequests = incomingRequests.filterNot { it.id == request.id } }
+                                    .onFailure { error = it.message ?: "Could not dismiss request." }
+                                busyIds = busyIds - request.id
+                            }
+                        }, enabled = request.id !in busyIds) {
+                            Text("×", color = HubMuted, fontSize = 17.sp)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(7.dp))
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(if (selectedFilter == "Following") "People you follow" else if (normalizedQuery.isBlank()) "People you may know" else "Search results",
