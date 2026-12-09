@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,7 +76,7 @@ fun ProfileScreen(
     var location by remember { mutableStateOf("") }
     var pronouns by remember { mutableStateOf("") }
     var statusMessage by remember { mutableStateOf("") }
-    var themeColor by remember { mutableStateOf("purple") }
+    var themeColor by remember { mutableStateOf("cyan") }
     var github by remember { mutableStateOf("") }
     var twitter by remember { mutableStateOf("") }
     var discord by remember { mutableStateOf("") }
@@ -95,11 +96,10 @@ fun ProfileScreen(
     var savedPosts by remember { mutableStateOf<List<FeedPost>>(emptyList()) }
     var likedPosts by remember { mutableStateOf<List<FeedPost>>(emptyList()) }
     var activityTab by remember { mutableStateOf("Posts") }
-    var showPrivateLibrary by remember { mutableStateOf(false) }
     var showCommunityManager by remember { mutableStateOf(false) }
     var isEditingProfile by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    var activityView by remember { mutableStateOf("Feed") }
+    var activityView by remember { mutableStateOf("Grid") }
     var isLoadingPosts by remember { mutableStateOf(true) }
     var postMediaUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
@@ -171,18 +171,21 @@ fun ProfileScreen(
         }
     }
 
+    val profileAccentColor = when (themeColor) {
+        "purple" -> AcesColors.PurpleBright
+        "emerald" -> AcesColors.Emerald
+        "amber" -> Color(0xFFFBBF24)
+        "rose" -> Color(0xFFFB7185)
+        else -> Color(0xFF22D3EE)
+    }
+    val totalProfileLikes = profilePosts.sumOf { it.likesCount }
+
     Column(
         modifier = Modifier.fillMaxSize().background(AcesColors.Background)
             .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("YOUR SPACE", color = ProfileAccent, fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Text("Profile", color = AcesColors.TextPrimary, fontSize = 27.sp,
-                    fontWeight = FontWeight.ExtraBold, letterSpacing = (-.6).sp)
-            }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = { showSettings = true }) {
                 Text("⚙  Settings", color = AcesColors.PurpleSoft, fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold)
@@ -229,10 +232,13 @@ fun ProfileScreen(
                         }
                     }
                     Column(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.TopCenter) {
                             Surface(
-                                color = AcesColors.BackgroundElevated, shape = CircleShape,
-                                modifier = Modifier.size(82.dp).border(3.dp, ProfilePanel, CircleShape)
+                                color = AcesColors.BackgroundElevated,
+                                shape = CircleShape,
+                                modifier = Modifier.offset(y = (-42).dp).size(88.dp)
+                                    .border(4.dp, ProfilePanel, CircleShape)
+                                    .border(2.dp, profileAccentColor.copy(alpha = .85f), CircleShape)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     if (avatarUrl != null) {
@@ -245,33 +251,30 @@ fun ProfileScreen(
                                     }
                                 }
                             }
-                            Spacer(Modifier.weight(1f))
-                            Surface(
-                                color = AcesColors.Purple.copy(alpha = .16f),
-                                shape = RoundedCornerShape(30.dp),
-                                modifier = Modifier.border(1.dp, AcesColors.Purple.copy(alpha = .5f), RoundedCornerShape(30.dp))
-                            ) {
-                                Text("✦  ${preference.ifBlank { "Aces member" }}",
-                                    color = AcesColors.PurpleSoft, fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
-                            }
                         }
-                        TextButton(onClick = { avatarPicker.launch("image/*") }, enabled = !isUploadingMedia) {
-                            Text(if (isUploadingMedia) "Uploading photo…" else "Change photo",
-                                color = ProfileAccent, fontSize = 10.sp)
+                        TextButton(onClick = { avatarPicker.launch("image/*") },
+                            enabled = !isUploadingMedia, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                            Text(if (isUploadingMedia) "Uploading photo…" else "Edit photo",
+                                color = profileAccentColor, fontSize = 10.sp)
                         }
                         Text(displayName.ifBlank { "Aces member" }, color = AcesColors.TextPrimary,
-                            fontWeight = FontWeight.ExtraBold, fontSize = 21.sp)
+                            fontWeight = FontWeight.ExtraBold, fontSize = 21.sp,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         Text(username.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "Choose a username",
-                            color = ProfileMuted, fontSize = 12.sp)
+                            color = ProfileMuted, fontSize = 12.sp,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         if (title.isNotBlank()) {
-                            Text(title, color = AcesColors.PurpleSoft, fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 5.dp))
+                            Text(title, color = profileAccentColor, fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         }
                         if (bio.isNotBlank()) {
                             Text(bio, color = AcesColors.TextPrimary, fontSize = 13.sp,
-                                lineHeight = 19.sp, modifier = Modifier.padding(top = 9.dp))
+                                lineHeight = 19.sp, modifier = Modifier.fillMaxWidth().padding(top = 9.dp),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         }
                         if (statusMessage.isNotBlank()) {
                             Text("“$statusMessage”", color = ProfileMuted, fontSize = 11.sp,
@@ -297,10 +300,17 @@ fun ProfileScreen(
                             }
                         }
                         Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 14.dp)) {
-                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(profilePosts.size.toString(), color = AcesColors.TextPrimary,
+                            Column(Modifier.weight(1f).clickable {
+                                followDialogTitle = "Following"
+                                isLoadingFollowProfiles = true
+                                scope.launch {
+                                    followDialogProfiles = runCatching { repository.loadFollowProfiles(userId, false) }.getOrDefault(emptyList())
+                                    isLoadingFollowProfiles = false
+                                }
+                            }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(followingCount.toString(), color = AcesColors.TextPrimary,
                                     fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                                Text("Posts", color = ProfileMuted, fontSize = 10.sp)
+                                Text("Following", color = ProfileMuted, fontSize = 10.sp)
                             }
                             Column(Modifier.weight(1f).clickable {
                                 followDialogTitle = "Followers"
@@ -314,17 +324,10 @@ fun ProfileScreen(
                                     fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                                 Text("Followers", color = ProfileMuted, fontSize = 10.sp)
                             }
-                            Column(Modifier.weight(1f).clickable {
-                                followDialogTitle = "Following"
-                                isLoadingFollowProfiles = true
-                                scope.launch {
-                                    followDialogProfiles = runCatching { repository.loadFollowProfiles(userId, false) }.getOrDefault(emptyList())
-                                    isLoadingFollowProfiles = false
-                                }
-                            }, horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(followingCount.toString(), color = AcesColors.TextPrimary,
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(totalProfileLikes.toString(), color = AcesColors.TextPrimary,
                                     fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                                Text("Following", color = ProfileMuted, fontSize = 10.sp)
+                                Text("Likes", color = ProfileMuted, fontSize = 10.sp)
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -338,7 +341,13 @@ fun ProfileScreen(
                                 modifier = Modifier.weight(1f).border(1.dp, AcesColors.Border, RoundedCornerShape(14.dp))
                             ) {
                                 Box(Modifier.fillMaxWidth().clickable {
-                                    notice = "Profile sharing will be available when public profile links are enabled."
+                                    val shareText = "Find ${displayName.ifBlank { "me" }} on Aces Network" +
+                                        username.takeIf { it.isNotBlank() }?.let { " (@$it)" }.orEmpty() + "."
+                                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, shareText)
+                                    }
+                                    context.startActivity(Intent.createChooser(sendIntent, "Share profile"))
                                 }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                                     Text("Share profile", color = AcesColors.TextPrimary,
                                         fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -507,87 +516,79 @@ fun ProfileScreen(
         modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, ProfileShape)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("YOUR ACTIVITY", color = AcesColors.PurpleSoft, fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
-                    Text("Your profile content", color = AcesColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Posts", "Private library").forEach { tab ->
-                    val selected = if (tab == "Posts") !showPrivateLibrary else showPrivateLibrary
-                    Surface(color = if (selected) AcesColors.Purple.copy(alpha = .22f) else AcesColors.BackgroundElevated,
-                        shape = RoundedCornerShape(30.dp), modifier = Modifier.weight(1f).border(1.dp,
-                            if (selected) AcesColors.PurpleBright else AcesColors.Border, RoundedCornerShape(30.dp))
-                            .clickable { showPrivateLibrary = tab == "Private library" }) {
-                        Text(tab, color = if (selected) AcesColors.PurpleSoft else ProfileMuted, fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 10.dp),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    }
-                }
-            }
-            if (showPrivateLibrary) {
-                Text("Only you can see your saved and liked posts.", color = ProfileMuted, fontSize = 10.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("Saved", "Liked").forEach { tab ->
-                        val selected = activityTab == tab
-                        Surface(color = if (selected) AcesColors.Purple.copy(alpha = .18f) else AcesColors.BackgroundElevated,
-                            shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).border(1.dp,
-                                if (selected) AcesColors.PurpleBright else AcesColors.Border, RoundedCornerShape(12.dp))
-                                .clickable { activityTab = tab }) {
-                            Text(tab, color = if (selected) AcesColors.PurpleSoft else ProfileMuted, fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 9.dp),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        }
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Text("PROFILE", color = AcesColors.PurpleSoft, fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
+                Spacer(Modifier.weight(1f))
                 listOf("Feed", "Grid").forEach { mode ->
                     TextButton(onClick = { activityView = mode }) {
                         Text(if (activityView == mode) "● $mode" else mode,
-                            color = if (activityView == mode) ProfileAccent else ProfileMuted,
+                            color = if (activityView == mode) profileAccentColor else ProfileMuted,
                             fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
-            val visiblePosts = when {
-                !showPrivateLibrary -> profilePosts
-                activityTab == "Liked" -> likedPosts
-                else -> savedPosts
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf("Posts", "Saved", "Liked").forEach { tab ->
+                    val selected = activityTab == tab
+                    Surface(
+                        color = if (selected) AcesColors.Purple.copy(alpha = .20f) else AcesColors.BackgroundElevated,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f).border(
+                            1.dp, if (selected) profileAccentColor.copy(alpha = .7f) else AcesColors.Border,
+                            RoundedCornerShape(12.dp)
+                        ).clickable { activityTab = tab }
+                    ) {
+                        Text(tab, color = if (selected) AcesColors.TextPrimary else ProfileMuted,
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(vertical = 11.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
+                }
+            }
+            val visiblePosts = when (activityTab) {
+                "Liked" -> likedPosts
+                "Saved" -> savedPosts
+                else -> profilePosts
             }
             when {
                 isLoadingPosts -> Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = ProfileAccent)
+                    CircularProgressIndicator(color = profileAccentColor)
                 }
-                visiblePosts.isEmpty() -> Text(
-                    when (activityTab) {
+                visiblePosts.isEmpty() -> Column(
+                    Modifier.fillMaxWidth().padding(vertical = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(when (activityTab) {
+                        "Saved" -> "No saved posts yet"
+                        "Liked" -> "No liked posts yet"
+                        else -> "No posts yet"
+                    }, color = AcesColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(when (activityTab) {
                         "Saved" -> "Posts you bookmark will appear here."
                         "Liked" -> "Posts you like will appear here."
-                        else -> "Your published posts will appear here."
-                    },
-                    color = ProfileMuted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp)
-                )
+                        else -> "Your posts will appear here once you share something."
+                    }, color = ProfileMuted, fontSize = 10.sp)
+                }
                 else -> if (activityView == "Grid") {
-                    visiblePosts.chunked(2).forEach { pair ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            pair.forEach { post ->
-                                Surface(color = AcesColors.BackgroundElevated, shape = RoundedCornerShape(15.dp),
-                                    modifier = Modifier.weight(1f).border(1.dp, AcesColors.Border, RoundedCornerShape(15.dp))) {
-                                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    visiblePosts.chunked(3).forEach { rowPosts ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowPosts.forEach { post ->
+                                Surface(color = AcesColors.BackgroundElevated, shape = RoundedCornerShape(13.dp),
+                                    modifier = Modifier.weight(1f).border(1.dp, AcesColors.Border, RoundedCornerShape(13.dp))) {
+                                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         postMediaUrls[post.id]?.let { mediaUrl ->
                                             AsyncImage(model = mediaUrl, contentDescription = "Post media",
-                                                modifier = Modifier.fillMaxWidth().height(118.dp).clip(RoundedCornerShape(10.dp)),
+                                                modifier = Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(9.dp)),
                                                 contentScale = ContentScale.Crop)
                                         }
-                                        Text(post.body, color = AcesColors.TextPrimary, fontSize = 11.sp,
-                                            maxLines = 4, lineHeight = 15.sp)
-                                        Text("♥ ${post.likesCount}  ·  ${post.createdAt.take(10)}",
-                                            color = ProfileMuted, fontSize = 9.sp)
+                                        Text(post.body, color = AcesColors.TextPrimary, fontSize = 10.sp,
+                                            maxLines = 4, lineHeight = 14.sp)
+                                        Text("♥ ${post.likesCount}", color = ProfileMuted, fontSize = 9.sp)
                                     }
                                 }
                             }
-                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            repeat(3 - rowPosts.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 } else visiblePosts.forEach { post ->
@@ -612,7 +613,6 @@ fun ProfileScreen(
             }
         }
     }
-        }
 
     if (showSettings) {
         AlertDialog(
