@@ -147,9 +147,17 @@ fun ProfileScreen(
                             )
                         )
                     ) {
+                        bannerUrl?.let { url ->
+                            AsyncImage(model = url, contentDescription = "Profile cover",
+                                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        }
                         Text("ACES NETWORK", color = Color.White.copy(alpha = .75f),
                             fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
                             modifier = Modifier.align(Alignment.TopEnd).padding(15.dp))
+                        TextButton(onClick = { bannerPicker.launch("image/*") }, enabled = !isUploadingMedia,
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)) {
+                            Text("Edit cover", color = Color.White, fontSize = 10.sp)
+                        }
                         Surface(
                             color = AcesColors.Background,
                             shape = CircleShape,
@@ -157,12 +165,21 @@ fun ProfileScreen(
                                 .size(76.dp).border(2.dp, AcesColors.PurpleBright, CircleShape)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text(displayName.take(1).ifBlank { "A" }.uppercase(),
+                                if (avatarUrl != null) {
+                                    AsyncImage(model = avatarUrl, contentDescription = "Profile photo",
+                                        modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                                } else {
+                                    Text(displayName.take(1).ifBlank { "A" }.uppercase(),
                                     color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
+                                }
                             }
                         }
                     }
                     Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 13.dp, bottom = 18.dp)) {
+                        TextButton(onClick = { avatarPicker.launch("image/*") }, enabled = !isUploadingMedia) {
+                            Text(if (isUploadingMedia) "Uploading…" else "Change profile photo",
+                                color = ProfileAccent, fontSize = 10.sp)
+                        }
                         Text(displayName.ifBlank { "Aces member" }, color = AcesColors.TextPrimary,
                             fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text(username.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "Choose a username",
@@ -207,7 +224,7 @@ fun ProfileScreen(
                                 isSaving = false
                             }
                         }
-                    }, enabled = !isSaving && !isLoading && displayName.isNotBlank(),
+                    }, enabled = !isSaving && !isUploadingMedia && !isLoading && displayName.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()) {
                         Text(if (isSaving) "Saving changes…" else "Save profile")
                     }
