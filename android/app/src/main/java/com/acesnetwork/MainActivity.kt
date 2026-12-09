@@ -401,7 +401,7 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                                 currentUserId = currentUserId!!
                             )
                         } else PlaceholderScreen("Messages")
-                        4 -> if (supabaseClient != null && isAuthenticated && session?.user?.id != null) {
+                        4 -> if (supabaseClient != null && isAuthenticated && currentUserId != null) {
                             ProfileScreen(
                                 repository = remember(supabaseClient) { ProfileRepository(supabaseClient) },
                                 mediaRepository = remember(supabaseClient) { MediaStorageRepository(supabaseClient) },
