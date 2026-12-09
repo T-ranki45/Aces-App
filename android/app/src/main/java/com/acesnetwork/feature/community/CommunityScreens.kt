@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.acesnetwork.core.ui.theme.AcesColors
+import com.acesnetwork.core.ui.theme.CommunityIdentity
 import com.acesnetwork.data.repository.AccountProfile
 import com.acesnetwork.data.repository.CommunityRepository
 import com.acesnetwork.data.repository.CommunityServerRecord
@@ -83,7 +84,7 @@ fun ExploreScreen(repository: CommunityRepository) {
             loading = false
         }
     }
-    LaunchedEffect(repository) { refresh() }
+    LaunchedEffect(repository, preference) { selectedServer = null; selectedChannel = null; channels = emptyList(); refresh() }
 
     val normalizedQuery = query.trim().removePrefix("@").lowercase()
     val sourceProfiles = if (selectedFilter == "Friends") friendConnections.map { it.profile } else profiles
@@ -367,7 +368,7 @@ fun ExploreScreen(repository: CommunityRepository) {
 }
 
 @Composable
-fun ServersScreen(repository: CommunityRepository) {
+fun ServersScreen(repository: CommunityRepository, preference: String) {
     var servers by remember { mutableStateOf<List<CommunityServerRecord>>(emptyList()) }
     var joinedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var selectedServer by remember { mutableStateOf<CommunityServerRecord?>(null) }
@@ -378,12 +379,14 @@ fun ServersScreen(repository: CommunityRepository) {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val identity = remember(preference) { CommunityIdentity.fromPreference(preference) }
 
     suspend fun refresh() {
         loading = true
         error = null
         try {
-            servers = repository.loadDiscoverableServers()
+            val selectedHub = repository.loadCommunityServer(preference)
+            servers = listOfNotNull(selectedHub)
             joinedIds = repository.loadMyServerMemberships().map { it.serverId }.toSet()
         } catch (e: Exception) {
             error = e.message ?: "Could not load servers."
@@ -396,12 +399,12 @@ fun ServersScreen(repository: CommunityRepository) {
     Column(Modifier.fillMaxSize().background(AcesColors.Background).padding(horizontal = 16.dp, vertical = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("YOUR COMMUNITIES", color = AcesColors.PurpleSoft, fontSize = 10.sp,
+                Text(identity.eyebrow, color = identity.accentSoft, fontSize = 10.sp,
                     fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Spacer(Modifier.height(5.dp))
-                Text(selectedServer?.name ?: "Servers", color = AcesColors.TextPrimary,
+                Text(selectedServer?.name ?: identity.worldName, color = AcesColors.TextPrimary,
                     fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-                Text(if (selectedChannel == null) "Find your people and shared interests." else "#${selectedChannel?.name}",
+                Text(if (selectedChannel == null) identity.tagline else "#${selectedChannel?.name}",
                     color = HubMuted, fontSize = 11.sp)
             }
             if (selectedServer != null) TextButton(onClick = {
@@ -421,22 +424,22 @@ fun ServersScreen(repository: CommunityRepository) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("FIND YOUR SPACE", color = AcesColors.PurpleSoft, fontSize = 9.sp,
+                        Text("YOUR SELECTED COMMUNITY", color = identity.accentSoft, fontSize = 9.sp,
                             fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Spacer(Modifier.height(5.dp))
-                        Text("Better together.", color = Color.White, fontSize = 16.sp,
+                        Text(identity.name, color = Color.White, fontSize = 16.sp,
                             fontWeight = FontWeight.ExtraBold)
                         Spacer(Modifier.height(3.dp))
-                        Text("Join conversations built around what you love.", color = Color(0xFFD1C4E9),
+                        Text("Your profile choice connects you to this community and its channels.", color = Color(0xFFD1C4E9),
                             fontSize = 10.sp)
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(servers.size.toString(), color = Color.White, fontSize = 21.sp,
                             fontWeight = FontWeight.ExtraBold)
-                        Text("SPACES", color = Color(0xFFB9A6D8), fontSize = 8.sp,
+                        Text("WORLD", color = Color(0xFFB9A6D8), fontSize = 8.sp,
                             fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Spacer(Modifier.height(6.dp))
-                        Text("${joinedIds.size} joined", color = Color(0xFFD8B4FE), fontSize = 9.sp)
+                        Text(if (joinedIds.isNotEmpty()) "Joined" else "Not joined", color = Color(0xFFD8B4FE), fontSize = 9.sp)
                     }
                 }
             }
@@ -449,7 +452,7 @@ fun ServersScreen(repository: CommunityRepository) {
                 CircularProgressIndicator(color = AcesColors.PurpleBright)
             }
             selectedServer == null -> {
-                if (servers.isEmpty()) EmptyHubCard("No servers available", "New community spaces will appear here.")
+                if (servers.isEmpty()) EmptyHubCard("Community is being prepared", "Your selected community hub is not available yet. Please try again shortly.")
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                     items(servers, key = { it.id }) { server ->
                         val joined = joinedIds.contains(server.id)
@@ -461,14 +464,14 @@ fun ServersScreen(repository: CommunityRepository) {
                                         Brush.linearGradient(listOf(AcesColors.Purple, AcesColors.Indigo)),
                                         RoundedCornerShape(14.dp)
                                     ), contentAlignment = Alignment.Center) {
-                                        Text("⌗", color = Color.White, fontSize = 22.sp)
+                                        Text(identity.glyph, color = Color.White, fontSize = 20.sp)
                                     }
                                     Column(Modifier.weight(1f).padding(start = 11.dp)) {
                                         Text(server.name, color = AcesColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                        Text(if (joined) "Member" else "Discoverable community",
+                                        Text(if (joined) "Your community" else "Your selected community",
                                             color = HubMuted, fontSize = 10.sp)
                                     }
-                                    Text(if (joined) "JOINED" else "OPEN", color = if (joined) AcesColors.Emerald else AcesColors.PurpleSoft,
+                                    Text(if (joined) "JOINED" else "READY", color = if (joined) AcesColors.Emerald else identity.accentSoft,
                                         fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                 }
                                 if (server.description.isNotBlank()) {
@@ -488,7 +491,7 @@ fun ServersScreen(repository: CommunityRepository) {
                                             .onFailure { error = it.message }
                                     }
                                 }, modifier = Modifier.fillMaxWidth()) {
-                                    Text(if (joined) "Open community" else "Join community", fontSize = 11.sp)
+                                    Text(if (joined) "Open ${identity.name}" else "Join ${identity.name}", fontSize = 11.sp)
                                 }
                             }
                         }
