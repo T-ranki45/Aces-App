@@ -31,6 +31,21 @@ private data class NewDirectMessage(
 )
 
 data class DmContact(val id: String, val displayName: String, val username: String?)
+data class DmInboxConversation(
+    val threadId: String,
+    val contactId: String,
+    val contactName: String,
+    val username: String?,
+    val lastMessage: String,
+    val lastMessageAt: String
+)
+
+@Serializable
+private data class DmParticipantRow(
+    @SerialName("thread_id") val threadId: String,
+    @SerialName("user_id") val userId: String,
+    @SerialName("last_read_at") val lastReadAt: String? = null
+)
 
 class MessagesRepository(private val supabase: SupabaseClient) {
     private fun currentUserId(): String =
@@ -63,6 +78,43 @@ class MessagesRepository(private val supabase: SupabaseClient) {
             order("created_at", Order.ASCENDING)
             limit(100)
         }.decodeList()
+
+    suspend fun loadInbox(): List<DmInboxConversation> {
+        val uid = currentUserId()
+        val myThreads = supabase.from("dm_participants").select {
+            filter { eq("user_id", uid) }
+            order("joined_at", Order.DESCENDING)
+            limit(100)
+        }.decodeList<DmParticipantRow>()
+        if (myThreads.isEmpty()) return emptyList()
+
+        val conversations = myThreads.mapNotNull { membership ->
+            val other = supabase.from("dm_participants").select {
+                filter { eq("thread_id", membership.threadId) }
+                limit(10)
+            }.decodeList<DmParticipantRow>().firstOrNull { it.userId != uid }
+                ?: return@mapNotNull null
+            val profile = supabase.from("profiles").select {
+                filter { eq("id", other.userId) }
+                limit(1)
+            }.decodeList<ProfileRecord>().firstOrNull()
+            val latest = supabase.from("direct_messages").select {
+                filter { eq("thread_id", membership.threadId) }
+                order("created_at", Order.DESCENDING)
+                limit(1)
+            }.decodeList<DirectMessageRecord>().firstOrNull()
+            DmInboxConversation(
+                threadId = membership.threadId,
+                contactId = other.userId,
+                contactName = profile?.displayName?.takeIf { it.isNotBlank() }
+                    ?: profile?.username ?: "Aces member",
+                username = profile?.username,
+                lastMessage = latest?.body ?: "Start a conversation",
+                lastMessageAt = latest?.createdAt ?: ""
+            )
+        }
+        return conversations.sortedByDescending { it.lastMessageAt }
+    }
 
     suspend fun sendMessage(threadId: String, body: String) {
         val cleanBody = body.trim()
