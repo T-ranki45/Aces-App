@@ -367,6 +367,7 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                         4 -> if (supabaseClient != null && isAuthenticated && session?.user?.id != null) {
                             ProfileScreen(
                                 repository = remember(supabaseClient) { ProfileRepository(supabaseClient) },
+                                mediaRepository = remember(supabaseClient) { MediaStorageRepository(supabaseClient) },
                                 userId = session.user!!.id,
                                 email = session.user?.email.orEmpty(),
                                 onSignOut = {
