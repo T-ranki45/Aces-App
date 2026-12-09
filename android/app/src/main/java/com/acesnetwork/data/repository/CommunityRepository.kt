@@ -96,6 +96,22 @@ private data class NewStoryRecord(
 )
 
 @Serializable
+data class FriendRequestRecord(
+    val id: String,
+    @SerialName("sender_id") val senderId: String,
+    @SerialName("recipient_id") val recipientId: String,
+    val status: String = "pending",
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("responded_at") val respondedAt: String? = null
+)
+
+@Serializable
+private data class NewFriendRequestRecord(
+    @SerialName("sender_id") val senderId: String,
+    @SerialName("recipient_id") val recipientId: String
+)
+
+@Serializable
 private data class NewFollowRecord(
     @SerialName("follower_id") val followerId: String,
     @SerialName("following_id") val followingId: String
@@ -231,6 +247,44 @@ class CommunityRepository(private val supabase: SupabaseClient) {
             filter {
                 eq("id", notificationId)
                 eq("recipient_id", userId())
+            }
+        }
+    }
+
+    suspend fun loadIncomingFriendRequests(): List<FriendRequestRecord> =
+        supabase.from("friend_requests").select {
+            filter {
+                eq("recipient_id", userId())
+                eq("status", "pending")
+            }
+            order("created_at", Order.DESCENDING)
+            limit(100)
+        }.decodeList()
+
+    suspend fun loadOutgoingFriendRequestIds(): Set<String> =
+        supabase.from("friend_requests").select {
+            filter {
+                eq("sender_id", userId())
+                eq("status", "pending")
+            }
+            limit(1000)
+        }.decodeList<FriendRequestRecord>().map { it.recipientId }.toSet()
+
+    suspend fun sendFriendRequest(recipientId: String) {
+        require(recipientId != userId()) { "You cannot add yourself." }
+        supabase.from("friend_requests").insert(
+            NewFriendRequestRecord(senderId = userId(), recipientId = recipientId)
+        )
+    }
+
+    suspend fun respondToFriendRequest(requestId: String, accept: Boolean) {
+        supabase.from("friend_requests").update({
+            set("status", if (accept) "accepted" else "declined")
+        }) {
+            filter {
+                eq("id", requestId)
+                eq("recipient_id", userId())
+                eq("status", "pending")
             }
         }
     }
