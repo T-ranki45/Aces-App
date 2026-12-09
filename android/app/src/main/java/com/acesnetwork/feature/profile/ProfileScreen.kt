@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.acesnetwork.core.ui.theme.AcesColors
 import com.acesnetwork.data.repository.ProfileRepository
+import com.acesnetwork.data.repository.FeedRepository
+import com.acesnetwork.data.repository.FeedPost
 import kotlinx.coroutines.launch
 
 private val ProfilePanel = AcesColors.Surface
@@ -58,6 +60,7 @@ private val ProfileShape = RoundedCornerShape(24.dp)
 fun ProfileScreen(
     repository: ProfileRepository,
     mediaRepository: MediaStorageRepository,
+    feedRepository: FeedRepository,
     userId: String,
     email: String,
     onSignOut: () -> Unit
@@ -74,6 +77,9 @@ fun ProfileScreen(
     var followDialogTitle by remember { mutableStateOf<String?>(null) }
     var followDialogProfiles by remember { mutableStateOf<List<com.acesnetwork.data.repository.AccountProfile>>(emptyList()) }
     var isLoadingFollowProfiles by remember { mutableStateOf(false) }
+    var profilePosts by remember { mutableStateOf<List<FeedPost>>(emptyList()) }
+    var isLoadingPosts by remember { mutableStateOf(true) }
+    var postMediaUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     var avatarUrl by remember { mutableStateOf<String?>(null) }
     var bannerUrl by remember { mutableStateOf<String?>(null) }
@@ -109,6 +115,14 @@ fun ProfileScreen(
             username = profile.username.orEmpty()
             bio = profile.bio
             val counts = repository.loadFollowCounts(userId)
+            isLoadingPosts = true
+            profilePosts = feedRepository.loadProfilePosts(userId)
+            postMediaUrls = profilePosts.mapNotNull { post ->
+                post.mediaObjectPath?.let { path ->
+                    runCatching { post.id to mediaRepository.createTemporaryReadUrl("aces-post-media", path) }.getOrNull()
+                }
+            }.toMap()
+            isLoadingPosts = false
             followerCount = counts.first
             followingCount = counts.second
             profile.avatarPath?.let { avatarUrl = mediaRepository.createTemporaryReadUrl("aces-avatars", it) }
@@ -272,6 +286,45 @@ fun ProfileScreen(
                 }
             }
         }
+
+    Surface(color = ProfilePanel, shape = ProfileShape,
+        modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, ProfileShape)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("YOUR POSTS", color = AcesColors.PurpleSoft, fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
+                    Text("Your activity", color = AcesColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(profilePosts.size.toString(), color = ProfileMuted, fontSize = 11.sp)
+            }
+            when {
+                isLoadingPosts -> Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = ProfileAccent)
+                }
+                profilePosts.isEmpty() -> Text("Your published posts will appear here.", color = ProfileMuted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
+                else -> profilePosts.forEach { post ->
+                    Surface(color = AcesColors.BackgroundElevated, shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, RoundedCornerShape(16.dp))) {
+                        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text(post.body, color = AcesColors.TextPrimary, fontSize = 13.sp)
+                            postMediaUrls[post.id]?.let { mediaUrl ->
+                                AsyncImage(model = mediaUrl, contentDescription = "Post media",
+                                    modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(12.dp)),
+                                    contentScale = ContentScale.Crop)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Text("♥ ${post.likesCount}", color = ProfileMuted, fontSize = 10.sp)
+                                Text("Comments ${post.commentsCount}", color = ProfileMuted, fontSize = 10.sp)
+                                Spacer(Modifier.weight(1f))
+                                Text(post.createdAt.take(10), color = ProfileMuted, fontSize = 9.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     followDialogTitle?.let { title ->
         AlertDialog(
