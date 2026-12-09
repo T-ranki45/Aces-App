@@ -96,6 +96,7 @@ fun ProfileScreen(
     var likedPosts by remember { mutableStateOf<List<FeedPost>>(emptyList()) }
     var activityTab by remember { mutableStateOf("Posts") }
     var showPrivateLibrary by remember { mutableStateOf(false) }
+    var showCommunityManager by remember { mutableStateOf(false) }
     var isEditingProfile by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var activityView by remember { mutableStateOf("Feed") }
@@ -461,10 +462,20 @@ fun ProfileScreen(
     Surface(color = ProfilePanel, shape = ProfileShape,
         modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, ProfileShape)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-            Text("YOUR COMMUNITY", color = AcesColors.PurpleSoft, fontSize = 9.sp,
-                fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
-            Text("Choose your world", color = AcesColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text("Your choice shapes your server, feed and community experience.", color = ProfileMuted, fontSize = 11.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("YOUR COMMUNITY", color = AcesColors.PurpleSoft, fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
+                    Text(preference.ifBlank { "Choose your world" }, color = AcesColors.TextPrimary,
+                        fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Your Aces world shapes your feed and community.", color = ProfileMuted, fontSize = 10.sp)
+                }
+                TextButton(onClick = { showCommunityManager = !showCommunityManager }) {
+                    Text(if (showCommunityManager) "Done" else "Manage", color = AcesColors.PurpleSoft,
+                        fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                }
+            }
+            if (showCommunityManager) {
             communityOptions.forEach { (name, icon, subtitle) ->
                 val selected = preference == name
                 val locked = remainingDays > 0 && !selected
@@ -501,6 +512,7 @@ fun ProfileScreen(
                     color = AcesColors.PurpleSoft, fontSize = 10.sp)
             } else {
                 Text("A 30-day membership period starts when you change communities.", color = ProfileMuted, fontSize = 10.sp)
+            }
             }
         }
     }
