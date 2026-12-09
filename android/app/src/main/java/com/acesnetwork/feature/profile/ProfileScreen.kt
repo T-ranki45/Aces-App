@@ -66,6 +66,9 @@ fun ProfileScreen(
     var isLoading by remember { mutableStateOf(true) }
     var isSaving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    var followerCount by remember { mutableStateOf(0) }
+    var followingCount by remember { mutableStateOf(0) }
     var avatarUrl by remember { mutableStateOf<String?>(null) }
     var bannerUrl by remember { mutableStateOf<String?>(null) }
     var isUploadingMedia by remember { mutableStateOf(false) }
@@ -99,6 +102,9 @@ fun ProfileScreen(
             displayName = profile.displayName
             username = profile.username.orEmpty()
             bio = profile.bio
+            val counts = repository.loadFollowCounts(userId)
+            followerCount = counts.first
+            followingCount = counts.second
             profile.avatarPath?.let { avatarUrl = mediaRepository.createTemporaryReadUrl("aces-avatars", it) }
             profile.bannerPath?.let { bannerUrl = mediaRepository.createTemporaryReadUrl("aces-avatars", it) }
         } catch (exception: Exception) {
@@ -184,6 +190,21 @@ fun ProfileScreen(
                             fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text(username.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "Choose a username",
                             color = ProfileAccent, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(26.dp)
+                        ) {
+                            Column {
+                                Text(followerCount.toString(), color = AcesColors.TextPrimary,
+                                    fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text("Followers", color = ProfileMuted, fontSize = 10.sp)
+                            }
+                            Column {
+                                Text(followingCount.toString(), color = AcesColors.TextPrimary,
+                                    fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text("Following", color = ProfileMuted, fontSize = 10.sp)
+                            }
+                        }
                         Spacer(Modifier.height(5.dp))
                         Text(email, color = ProfileMuted, fontSize = 10.sp)
                     }
