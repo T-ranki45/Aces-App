@@ -46,6 +46,7 @@ import com.acesnetwork.data.repository.DirectMessageRecord
 import com.acesnetwork.data.repository.DmInboxConversation
 import com.acesnetwork.data.repository.MessagesRepository
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 private val MessageMuted = AcesColors.TextSecondary
 private val MessageAccent = AcesColors.PurpleBright
@@ -77,6 +78,37 @@ fun MessagesScreen(repository: MessagesRepository, currentUserId: String) {
 
     androidx.compose.runtime.LaunchedEffect(repository, currentUserId) {
         refreshInbox()
+    }
+
+    // Keep the open conversation fresh while this screen is visible.
+    androidx.compose.runtime.LaunchedEffect(repository, threadId) {
+        val activeThread = threadId
+        if (activeThread != null) {
+            while (true) {
+                delay(4_000)
+                runCatching { repository.loadMessages(activeThread) }
+                    .onSuccess { latest ->
+                        messages.clear()
+                        messages.addAll(latest)
+                        runCatching { repository.markRead(activeThread) }
+                    }
+                    .onFailure { error = it.message ?: "Messages could not be refreshed." }
+            }
+        }
+    }
+
+    // Refresh the inbox periodically when the user is on the conversation list.
+    androidx.compose.runtime.LaunchedEffect(repository, threadId) {
+        if (threadId == null) {
+            while (true) {
+                delay(12_000)
+                runCatching { repository.loadInbox() }
+                    .onSuccess { latest ->
+                        inbox.clear()
+                        inbox.addAll(latest)
+                    }
+            }
+        }
     }
 
     fun refresh() {
