@@ -61,6 +61,7 @@ fun MessagesScreen(repository: MessagesRepository, currentUserId: String) {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var inboxLoading by remember { mutableStateOf(true) }
+    var inboxQuery by remember { mutableStateOf("") }
     val inbox = remember { mutableStateListOf<DmInboxConversation>() }
     val messages = remember { mutableStateListOf<DirectMessageRecord>() }
 
@@ -123,6 +124,17 @@ fun MessagesScreen(repository: MessagesRepository, currentUserId: String) {
                 Text("Recent conversations", color = AcesColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 TextButton(onClick = { refreshInbox() }) { Text("Refresh", color = AcesColors.PurpleSoft) }
             }
+            if (inbox.isNotEmpty()) {
+                OutlinedTextField(
+                    value = inboxQuery,
+                    onValueChange = { inboxQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("Search conversations or usernames…") },
+                    shape = RoundedCornerShape(14.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+            }
             if (inboxLoading) {
                 Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = AcesColors.PurpleSoft)
@@ -132,7 +144,15 @@ fun MessagesScreen(repository: MessagesRepository, currentUserId: String) {
                     modifier = Modifier.weight(1f, fill = false).fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(inbox, key = { it.threadId }) { conversation ->
+                    items(
+                        inbox.filter {
+                            val q = inboxQuery.trim().removePrefix("@").lowercase()
+                            q.isBlank() || it.contactName.lowercase().contains(q) ||
+                                it.username.orEmpty().lowercase().contains(q) ||
+                                it.lastMessage.lowercase().contains(q)
+                        },
+                        key = { it.threadId }
+                    ) { conversation ->
                         Surface(
                             color = MessagePanel,
                             shape = RoundedCornerShape(16.dp),
@@ -162,6 +182,14 @@ fun MessagesScreen(repository: MessagesRepository, currentUserId: String) {
                                     Text(conversation.username?.let { "@$it" } ?: "Aces member", color = MessageMuted, fontSize = 10.sp)
                                     Spacer(Modifier.height(3.dp))
                                     Text(conversation.lastMessage, color = MessageMuted, fontSize = 11.sp, maxLines = 1)
+                                }
+                                if (conversation.hasUnread) {
+                                    Surface(color = AcesColors.PurpleBright, shape = CircleShape) {
+                                        Text("NEW", color = Color.White, fontSize = 8.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
+                                    }
+                                    Spacer(Modifier.width(5.dp))
                                 }
                                 Text("›", color = AcesColors.PurpleSoft, fontSize = 24.sp)
                             }
