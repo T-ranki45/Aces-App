@@ -10,7 +10,7 @@ on:
       - ".github/workflows/android-apk.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-debug-apk:
@@ -53,24 +53,42 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 --decode > aces-network-release.jks
           echo "KEYSTORE_FILE=aces-network-release.jks" >> local.properties
 
-      - name: Build signed debug APK
+      - name: Build signed debug and release APKs
         working-directory: android
         env:
           ANDROID_KEYSTORE_PATH: aces-network-release.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          ANDROID_VERSION_NAME: "0.1.0-dev"
+          ANDROID_VERSION_NAME: "0.1.${{ github.run_number }}"
         run: |
-          export ANDROID_VERSION_CODE=$(( $(git rev-list --count HEAD) * 10 + 1 ))
-          gradle --no-daemon :app:assembleDebug
-      - name: Verify APK output
-        run: test -s android/app/build/outputs/apk/debug/app-debug.apk
+          export ANDROID_VERSION_CODE=$(( $(git rev-list --count HEAD) * 10 + 9 ))
+          gradle --no-daemon :app:assembleDebug :app:assembleRelease
 
-      - name: Upload APK
+      - name: Verify APK outputs
+        run: |
+          test -s android/app/build/outputs/apk/debug/app-debug.apk
+          test -s android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
           name: aces-network-android-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Prepare in-app update package
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk android/app/build/outputs/apk/release/aces-network-update.apk
+          test -s android/app/build/outputs/apk/release/aces-network-update.apk
+
+      - name: Publish automatic in-app update
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: Aces Network v0.1.${{ github.run_number }}
+          generate_release_notes: true
+          make_latest: true
+          files: android/app/build/outputs/apk/release/aces-network-update.apk
