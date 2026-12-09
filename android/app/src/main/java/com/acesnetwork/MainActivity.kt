@@ -248,7 +248,7 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
     val communityIdentity = remember(session?.user?.id, communityPreference) {
         CommunityIdentity.fromPreference(communityPreference)
     }
-    val tabs = listOf("Feed", "Servers", "Explore", "Chat", "Profile")
+    val tabs = listOf("Feed", "Servers", "Friends", "Chat", "Profile")
     MaterialTheme(colorScheme = darkColorScheme(
         background = Ink, surface = Panel, primary = communityIdentity.accent,
         secondary = communityIdentity.accentSoft, onBackground = Color.White, onSurface = Color.White
