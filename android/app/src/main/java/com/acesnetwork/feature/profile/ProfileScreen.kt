@@ -94,6 +94,8 @@ fun ProfileScreen(
     var savedPosts by remember { mutableStateOf<List<FeedPost>>(emptyList()) }
     var likedPosts by remember { mutableStateOf<List<FeedPost>>(emptyList()) }
     var activityTab by remember { mutableStateOf("Posts") }
+    var isEditingProfile by remember { mutableStateOf(false) }
+    var activityView by remember { mutableStateOf("Feed") }
     var isLoadingPosts by remember { mutableStateOf(true) }
     var postMediaUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
@@ -247,6 +249,32 @@ fun ProfileScreen(
                         }
                         Text(username.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "Choose a username",
                             color = ProfileAccent, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        if (bio.isNotBlank()) {
+                            Text(bio, color = AcesColors.TextPrimary, fontSize = 12.sp,
+                                lineHeight = 18.sp, modifier = Modifier.padding(top = 7.dp))
+                        }
+                        if (listOf(website, github, twitter, discord).any { it.isNotBlank() }) {
+                            Row(Modifier.fillMaxWidth().padding(top = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                listOf("Website" to website, "GitHub" to github, "X" to twitter, "Discord" to discord)
+                                    .filter { it.second.isNotBlank() }.forEach { (label, _) ->
+                                        Surface(color = AcesColors.BackgroundElevated,
+                                            shape = RoundedCornerShape(30.dp),
+                                            modifier = Modifier.border(1.dp, AcesColors.Border, RoundedCornerShape(30.dp))) {
+                                            Text(label, color = AcesColors.PurpleSoft, fontSize = 9.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                                        }
+                                    }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth().padding(top = 10.dp),
+                            horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { isEditingProfile = !isEditingProfile }) {
+                                Text(if (isEditingProfile) "Close editor" else "Edit profile",
+                                    color = ProfileAccent, fontWeight = FontWeight.Bold)
+                            }
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(26.dp)
@@ -282,7 +310,7 @@ fun ProfileScreen(
                 }
             }
 
-            Surface(color = ProfilePanel, shape = ProfileShape,
+            if (isEditingProfile) Surface(color = ProfilePanel, shape = ProfileShape,
                 modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, ProfileShape)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -353,6 +381,7 @@ fun ProfileScreen(
                                 )
                                 onCommunityChanged(preference)
                                 notice = "Profile changes saved."
+                                isEditingProfile = false
                             } catch (exception: Exception) {
                                 error = exception.message ?: "Could not save your profile."
                             } finally {
@@ -363,6 +392,18 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth()) {
                         Text(if (isSaving) "Saving changes…" else "Save profile")
                     }
+                }
+            }
+        } else {
+            Surface(color = ProfilePanel, shape = ProfileShape,
+                modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, ProfileShape)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("PROFILE SNAPSHOT", color = AcesColors.PurpleSoft, fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                    Text("Your details, your identity.", color = AcesColors.TextPrimary,
+                        fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("Use Edit profile to update your bio, links, title and personal details.",
+                        color = ProfileMuted, fontSize = 11.sp, lineHeight = 16.sp)
                 }
             }
         }
@@ -451,6 +492,15 @@ fun ProfileScreen(
                     }
                 }
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                listOf("Feed", "Grid").forEach { mode ->
+                    TextButton(onClick = { activityView = mode }) {
+                        Text(if (activityView == mode) "● $mode" else mode,
+                            color = if (activityView == mode) ProfileAccent else ProfileMuted,
+                            fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
             val visiblePosts = when (activityTab) {
                 "Saved" -> savedPosts
                 "Liked" -> likedPosts
@@ -468,7 +518,29 @@ fun ProfileScreen(
                     },
                     color = ProfileMuted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp)
                 )
-                else -> visiblePosts.forEach { post ->
+                else -> if (activityView == "Grid") {
+                    visiblePosts.chunked(2).forEach { pair ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            pair.forEach { post ->
+                                Surface(color = AcesColors.BackgroundElevated, shape = RoundedCornerShape(15.dp),
+                                    modifier = Modifier.weight(1f).border(1.dp, AcesColors.Border, RoundedCornerShape(15.dp))) {
+                                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        postMediaUrls[post.id]?.let { mediaUrl ->
+                                            AsyncImage(model = mediaUrl, contentDescription = "Post media",
+                                                modifier = Modifier.fillMaxWidth().height(118.dp).clip(RoundedCornerShape(10.dp)),
+                                                contentScale = ContentScale.Crop)
+                                        }
+                                        Text(post.body, color = AcesColors.TextPrimary, fontSize = 11.sp,
+                                            maxLines = 4, lineHeight = 15.sp)
+                                        Text("♥ ${post.likesCount}  ·  ${post.createdAt.take(10)}",
+                                            color = ProfileMuted, fontSize = 9.sp)
+                                    }
+                                }
+                            }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                } else visiblePosts.forEach { post ->
                     Surface(color = AcesColors.BackgroundElevated, shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, RoundedCornerShape(16.dp))) {
                         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
