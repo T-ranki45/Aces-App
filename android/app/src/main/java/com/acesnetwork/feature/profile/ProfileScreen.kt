@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
@@ -69,6 +71,10 @@ fun ProfileScreen(
     var notice by remember { mutableStateOf<String?>(null) }
     var followerCount by remember { mutableStateOf(0) }
     var followingCount by remember { mutableStateOf(0) }
+    var followDialogTitle by remember { mutableStateOf<String?>(null) }
+    var followDialogProfiles by remember { mutableStateOf<List<com.acesnetwork.data.repository.AccountProfile>>(emptyList()) }
+    var isLoadingFollowProfiles by remember { mutableStateOf(false) }
+
     var avatarUrl by remember { mutableStateOf<String?>(null) }
     var bannerUrl by remember { mutableStateOf<String?>(null) }
     var isUploadingMedia by remember { mutableStateOf(false) }
@@ -194,12 +200,26 @@ fun ProfileScreen(
                             modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(26.dp)
                         ) {
-                            Column {
+                            Column(Modifier.clickable {
+                                followDialogTitle = "Followers"
+                                isLoadingFollowProfiles = true
+                                scope.launch {
+                                    followDialogProfiles = runCatching { repository.loadFollowProfiles(userId, true) }.getOrDefault(emptyList())
+                                    isLoadingFollowProfiles = false
+                                }
+                            }) {
                                 Text(followerCount.toString(), color = AcesColors.TextPrimary,
                                     fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 Text("Followers", color = ProfileMuted, fontSize = 10.sp)
                             }
-                            Column {
+                            Column(Modifier.clickable {
+                                followDialogTitle = "Following"
+                                isLoadingFollowProfiles = true
+                                scope.launch {
+                                    followDialogProfiles = runCatching { repository.loadFollowProfiles(userId, false) }.getOrDefault(emptyList())
+                                    isLoadingFollowProfiles = false
+                                }
+                            }) {
                                 Text(followingCount.toString(), color = AcesColors.TextPrimary,
                                     fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 Text("Following", color = ProfileMuted, fontSize = 10.sp)
@@ -252,6 +272,39 @@ fun ProfileScreen(
                 }
             }
         }
+
+    followDialogTitle?.let { title ->
+        AlertDialog(
+            onDismissRequest = { followDialogTitle = null },
+            title = { Text(title, color = AcesColors.TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                when {
+                    isLoadingFollowProfiles -> Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = ProfileAccent)
+                    }
+                    followDialogProfiles.isEmpty() -> Text("No ${title.lowercase()} yet.", color = ProfileMuted)
+                    else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        followDialogProfiles.forEach { member ->
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Surface(shape = CircleShape, color = AcesColors.SurfaceRaised, modifier = Modifier.size(34.dp)) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(member.displayName.take(1).ifBlank { "A" }.uppercase(),
+                                            color = AcesColors.TextPrimary, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                Column {
+                                    Text(member.displayName.ifBlank { "Aces member" }, color = AcesColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(member.username?.let { "@$it" } ?: "Aces member", color = ProfileMuted, fontSize = 10.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { followDialogTitle = null }) { Text("Close") } },
+            containerColor = AcesColors.Surface
+        )
+    }
 
         error?.let { Text(it, color = Color(0xFFFF9B9B), fontSize = 11.sp) }
         notice?.let { Text(it, color = AcesColors.Emerald, fontSize = 11.sp) }
