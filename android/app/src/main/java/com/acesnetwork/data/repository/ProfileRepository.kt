@@ -29,6 +29,17 @@ class ProfileRepository(private val supabase: SupabaseClient) {
             ?: error("Your profile is not ready yet. Please try again later.")
     }
 
+    suspend fun loadFollowCounts(userId: String): Pair<Int, Int> {
+        val followers = supabase.from("follows").select {
+            filter { eq("following_id", userId) }
+            limit(5000)
+        }.decodeList<FollowCountRecord>().size
+        val following = supabase.from("follows").select {
+            filter { eq("follower_id", userId) }
+            limit(5000)
+        }.decodeList<FollowCountRecord>().size
+        return followers to following
+    }
     suspend fun updateAvatar(userId: String, objectPath: String) {
         require(objectPath.startsWith("$userId/")) { "That avatar does not belong to this account." }
         supabase.from("profiles").update({ set("avatar_path", objectPath) }) {
@@ -57,3 +68,10 @@ class ProfileRepository(private val supabase: SupabaseClient) {
         }
     }
 }
+
+
+@Serializable
+private data class FollowCountRecord(
+    @SerialName("follower_id") val followerId: String,
+    @SerialName("following_id") val followingId: String
+)
