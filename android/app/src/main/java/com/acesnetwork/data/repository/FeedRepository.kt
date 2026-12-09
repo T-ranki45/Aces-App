@@ -95,8 +95,13 @@ private data class NewBookmarkRecord(@SerialName("post_id") val postId: String, 
 private data class NewCommentRecord(@SerialName("post_id") val postId: String, @SerialName("author_id") val authorId: String, val body: String)
 
 class FeedRepository(private val supabase: SupabaseClient) {
-    suspend fun loadFeed(): List<FeedPost> {
+    suspend fun loadFeed(): List<FeedPost> = loadPosts(null)
+
+    suspend fun loadProfilePosts(authorId: String): List<FeedPost> = loadPosts(authorId)
+
+    private suspend fun loadPosts(authorId: String?): List<FeedPost> {
         val posts = supabase.from("posts").select {
+            if (authorId != null) filter { eq("author_id", authorId) }
             order("created_at", Order.DESCENDING)
             limit(30)
         }.decodeList<PostRecord>()
