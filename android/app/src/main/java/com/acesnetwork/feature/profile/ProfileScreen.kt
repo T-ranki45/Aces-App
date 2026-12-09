@@ -170,254 +170,175 @@ fun ProfileScreen(
 
     Column(
         modifier = Modifier.fillMaxSize().background(AcesColors.Background)
-            .padding(horizontal = 18.dp, vertical = 16.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("YOUR SPACE", color = ProfileAccent, fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text("Profile", color = AcesColors.TextPrimary, fontSize = 27.sp,
+                    fontWeight = FontWeight.ExtraBold, letterSpacing = (-.6).sp)
+            }
+            TextButton(onClick = onSignOut) {
+                Text("Sign out", color = ProfileMuted, fontSize = 11.sp)
+            }
+        }
+
         if (isLoading) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = ProfileAccent)
             }
         } else {
             Surface(
-                color = ProfilePanel,
-                shape = RoundedCornerShape(28.dp),
-                modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, RoundedCornerShape(28.dp))
+                color = ProfilePanel, shape = RoundedCornerShape(26.dp),
+                modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, RoundedCornerShape(26.dp))
             ) {
                 Column {
-                    // Profile cover with a floating avatar: a cleaner social-profile hierarchy.
-                    Box(Modifier.fillMaxWidth().height(174.dp)) {
-                        Box(
-                            Modifier.fillMaxWidth().height(132.dp)
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            AcesColors.Purple.copy(alpha = .88f),
-                                            AcesColors.Indigo.copy(alpha = .78f),
-                                            AcesColors.SurfaceRaised
-                                        )
-                                    )
-                                )
-                        ) {
-                            bannerUrl?.let { url ->
-                                AsyncImage(
-                                    model = url,
-                                    contentDescription = "Profile cover",
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
-                                )
-                            }
-                            Box(
-                                Modifier.fillMaxSize().background(
-                                    Brush.verticalGradient(
-                                        listOf(Color.Black.copy(alpha = .04f), Color.Black.copy(alpha = .32f))
-                                    )
-                                )
-                            )
-                            Text(
-                                "ACES NETWORK",
-                                color = Color.White.copy(alpha = .82f),
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 2.sp,
-                                modifier = Modifier.align(Alignment.TopStart).padding(17.dp)
-                            )
-                            TextButton(
-                                onClick = { bannerPicker.launch("image/*") },
-                                enabled = !isUploadingMedia,
-                                modifier = Modifier.align(Alignment.TopEnd).padding(5.dp)
-                            ) {
-                                Text("Edit cover", color = Color.White, fontSize = 10.sp)
-                            }
+                    Box(
+                        Modifier.fillMaxWidth().height(156.dp).background(
+                            Brush.linearGradient(listOf(
+                                AcesColors.Purple.copy(alpha = .86f),
+                                AcesColors.Indigo.copy(alpha = .72f),
+                                AcesColors.SurfaceRaised
+                            ))
+                        )
+                    ) {
+                        bannerUrl?.let { url ->
+                            AsyncImage(model = url, contentDescription = "Profile cover",
+                                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         }
+                        Box(Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .36f)))
+                        ))
+                        Text("ACES NETWORK", color = Color.White.copy(alpha = .8f),
+                            fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
+                            modifier = Modifier.align(Alignment.TopStart).padding(16.dp))
                         Surface(
-                            color = AcesColors.Background,
-                            shape = CircleShape,
-                            modifier = Modifier.align(Alignment.BottomStart)
-                                .padding(start = 18.dp)
-                                .size(88.dp)
-                                .border(3.dp, ProfilePanel, CircleShape)
+                            color = Color.Black.copy(alpha = .42f), shape = RoundedCornerShape(30.dp),
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp)
+                                .clickable(enabled = !isUploadingMedia) { bannerPicker.launch("image/*") }
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                if (avatarUrl != null) {
-                                    AsyncImage(
-                                        model = avatarUrl,
-                                        contentDescription = "Profile photo",
-                                        modifier = Modifier.fillMaxSize().clip(CircleShape),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                } else {
-                                    Text(
-                                        displayName.take(1).ifBlank { "A" }.uppercase(),
-                                        color = Color.White,
-                                        fontSize = 31.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
-                            }
-                        }
-                        Surface(
-                            color = ProfileAccent,
-                            shape = CircleShape,
-                            modifier = Modifier.align(Alignment.BottomStart)
-                                .padding(start = 82.dp, bottom = 3.dp)
-                                .size(27.dp)
-                                .border(3.dp, ProfilePanel, CircleShape)
-                                .clickable { avatarPicker.launch("image/*") }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("+", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                            }
+                            Text("✎  Edit cover", color = Color.White, fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                         }
                     }
-
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 13.dp),
-                        verticalArrangement = Arrangement.spacedBy(11.dp)
-                    ) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    displayName.ifBlank { "Aces member" },
-                                    color = AcesColors.TextPrimary,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 20.sp
-                                )
-                                Text(
-                                    username.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "Choose a username",
-                                    color = ProfileMuted,
-                                    fontSize = 12.sp
-                                )
-                            }
                             Surface(
-                                color = AcesColors.Purple.copy(alpha = .18f),
+                                color = AcesColors.BackgroundElevated, shape = CircleShape,
+                                modifier = Modifier.size(82.dp).border(3.dp, ProfilePanel, CircleShape)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (avatarUrl != null) {
+                                        AsyncImage(model = avatarUrl, contentDescription = "Profile photo",
+                                            modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                            contentScale = ContentScale.Crop)
+                                    } else {
+                                        Text(displayName.take(1).ifBlank { "A" }.uppercase(),
+                                            color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Surface(
+                                color = AcesColors.Purple.copy(alpha = .16f),
                                 shape = RoundedCornerShape(30.dp),
-                                modifier = Modifier.border(1.dp, AcesColors.PurpleBright.copy(alpha = .55f), RoundedCornerShape(30.dp))
+                                modifier = Modifier.border(1.dp, AcesColors.Purple.copy(alpha = .5f), RoundedCornerShape(30.dp))
                             ) {
-                                Text(
-                                    preference,
-                                    color = AcesColors.PurpleSoft,
-                                    fontSize = 10.sp,
+                                Text("✦  ${preference.ifBlank { "Aces member" }}",
+                                    color = AcesColors.PurpleSoft, fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
-                                )
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
                             }
                         }
-
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(profilePosts.size.toString(), color = AcesColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                                Text("Posts", color = ProfileMuted, fontSize = 10.sp)
-                            }
-                            Box(Modifier.width(1.dp).height(28.dp).background(AcesColors.Border))
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.clickable {
-                                    followDialogTitle = "Followers"
-                                    isLoadingFollowProfiles = true
-                                    scope.launch {
-                                        followDialogProfiles = runCatching { repository.loadFollowProfiles(userId, true) }.getOrDefault(emptyList())
-                                        isLoadingFollowProfiles = false
-                                    }
-                                }
-                            ) {
-                                Text(followerCount.toString(), color = AcesColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                                Text("Followers", color = ProfileMuted, fontSize = 10.sp)
-                            }
-                            Box(Modifier.width(1.dp).height(28.dp).background(AcesColors.Border))
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.clickable {
-                                    followDialogTitle = "Following"
-                                    isLoadingFollowProfiles = true
-                                    scope.launch {
-                                        followDialogProfiles = runCatching { repository.loadFollowProfiles(userId, false) }.getOrDefault(emptyList())
-                                        isLoadingFollowProfiles = false
-                                    }
-                                }
-                            ) {
-                                Text(followingCount.toString(), color = AcesColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                                Text("Following", color = ProfileMuted, fontSize = 10.sp)
-                            }
+                        TextButton(onClick = { avatarPicker.launch("image/*") }, enabled = !isUploadingMedia) {
+                            Text(if (isUploadingMedia) "Uploading photo…" else "Change photo",
+                                color = ProfileAccent, fontSize = 10.sp)
                         }
-
+                        Text(displayName.ifBlank { "Aces member" }, color = AcesColors.TextPrimary,
+                            fontWeight = FontWeight.ExtraBold, fontSize = 21.sp)
+                        Text(username.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "Choose a username",
+                            color = ProfileMuted, fontSize = 12.sp)
+                        if (title.isNotBlank()) {
+                            Text(title, color = AcesColors.PurpleSoft, fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 5.dp))
+                        }
                         if (bio.isNotBlank()) {
-                            Text(bio, color = AcesColors.TextPrimary, fontSize = 12.sp, lineHeight = 18.sp)
+                            Text(bio, color = AcesColors.TextPrimary, fontSize = 13.sp,
+                                lineHeight = 19.sp, modifier = Modifier.padding(top = 9.dp))
                         }
-                        if (title.isNotBlank() || statusMessage.isNotBlank()) {
-                            Text(
-                                listOf(title, statusMessage.takeIf { it.isNotBlank() }?.let { "“$it”" }.orEmpty())
-                                    .filter { it.isNotBlank() }.joinToString("  ·  "),
-                                color = ProfileMuted,
-                                fontSize = 11.sp
-                            )
+                        if (statusMessage.isNotBlank()) {
+                            Text("“$statusMessage”", color = ProfileMuted, fontSize = 11.sp,
+                                modifier = Modifier.padding(top = 5.dp))
                         }
                         if (pronouns.isNotBlank() || location.isNotBlank()) {
-                            Text(
-                                listOf(pronouns, location).filter { it.isNotBlank() }.joinToString("  ·  "),
-                                color = ProfileMuted,
-                                fontSize = 10.sp
-                            )
+                            Text(listOf(pronouns, location).filter { it.isNotBlank() }.joinToString("  ·  "),
+                                color = ProfileMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 5.dp))
                         }
                         if (listOf(website, github, twitter, discord).any { it.isNotBlank() }) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
-                            ) {
+                            Row(Modifier.fillMaxWidth().padding(top = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 listOf("Website" to website, "GitHub" to github, "X" to twitter, "Discord" to discord)
                                     .filter { it.second.isNotBlank() }.forEach { (label, _) ->
-                                        Surface(
-                                            color = AcesColors.BackgroundElevated,
+                                        Surface(color = AcesColors.BackgroundElevated,
                                             shape = RoundedCornerShape(30.dp),
-                                            modifier = Modifier.border(1.dp, AcesColors.Border, RoundedCornerShape(30.dp))
-                                        ) {
-                                            Text(
-                                                label,
-                                                color = AcesColors.PurpleSoft,
-                                                fontSize = 9.sp,
+                                            modifier = Modifier.border(1.dp, AcesColors.Border, RoundedCornerShape(30.dp))) {
+                                            Text(label, color = AcesColors.PurpleSoft, fontSize = 9.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                            )
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                                         }
                                     }
                             }
                         }
-
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(9.dp)
-                        ) {
-                            Button(
-                                onClick = { isEditingProfile = !isEditingProfile },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(if (isEditingProfile) "Close editor" else "Edit profile", fontSize = 12.sp)
+                        Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly) {
+                            @Composable
+                            fun ProfileStat(value: Int, label: String, onClick: () -> Unit) {
+                                Column(Modifier.weight(1f).clickable(onClick = onClick),
+                                    horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(value.toString(), color = AcesColors.TextPrimary,
+                                        fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text(label, color = ProfileMuted, fontSize = 10.sp)
+                                }
                             }
-                            androidx.compose.material3.OutlinedButton(
-                                onClick = {
-                                    val profileText = "Find me on Aces Network: " +
-                                        (username.takeIf { it.isNotBlank() }?.let { "@$it" } ?: displayName)
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent.createChooser(
-                                                Intent(Intent.ACTION_SEND).apply {
-                                                    type = "text/plain"
-                                                    putExtra(Intent.EXTRA_TEXT, profileText)
-                                                },
-                                                "Share profile"
-                                            )
-                                        )
-                                    }.onFailure { error = "Unable to open sharing options." }
-                                },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Share profile", fontSize = 12.sp)
+                            ProfileStat(profilePosts.size, "Posts") {}
+                            ProfileStat(followerCount, "Followers") {
+                                followDialogTitle = "Followers"
+                                isLoadingFollowProfiles = true
+                                scope.launch {
+                                    followDialogProfiles = runCatching { repository.loadFollowProfiles(userId, true) }.getOrDefault(emptyList())
+                                    isLoadingFollowProfiles = false
+                                }
+                            }
+                            ProfileStat(followingCount, "Following") {
+                                followDialogTitle = "Following"
+                                isLoadingFollowProfiles = true
+                                scope.launch {
+                                    followDialogProfiles = runCatching { repository.loadFollowProfiles(userId, false) }.getOrDefault(emptyList())
+                                    isLoadingFollowProfiles = false
+                                }
                             }
                         }
-                        Text(email, color = ProfileMuted, fontSize = 9.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Button(onClick = { isEditingProfile = !isEditingProfile },
+                                modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
+                                Text(if (isEditingProfile) "Close editor" else "Edit profile",
+                                    fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                            Surface(
+                                color = AcesColors.BackgroundElevated, shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f).border(1.dp, AcesColors.Border, RoundedCornerShape(14.dp))
+                            ) {
+                                Box(Modifier.fillMaxWidth().clickable {
+                                    notice = "Profile sharing will be available when public profile links are enabled."
+                                }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                                    Text("Share profile", color = AcesColors.TextPrimary,
+                                        fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                            }
+                        }
                     }
                 }
             }
