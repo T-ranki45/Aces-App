@@ -292,33 +292,35 @@ fun ProfileScreen(
                                     }
                             }
                         }
-                        Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly) {
-                            @Composable
-                            fun ProfileStat(value: Int, label: String, onClick: () -> Unit) {
-                                Column(Modifier.weight(1f).clickable(onClick = onClick),
-                                    horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(value.toString(), color = AcesColors.TextPrimary,
-                                        fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                                    Text(label, color = ProfileMuted, fontSize = 10.sp)
-                                }
+                        Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 14.dp)) {
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(profilePosts.size.toString(), color = AcesColors.TextPrimary,
+                                    fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Posts", color = ProfileMuted, fontSize = 10.sp)
                             }
-                            ProfileStat(profilePosts.size, "Posts") {}
-                            ProfileStat(followerCount, "Followers") {
+                            Column(Modifier.weight(1f).clickable {
                                 followDialogTitle = "Followers"
                                 isLoadingFollowProfiles = true
                                 scope.launch {
                                     followDialogProfiles = runCatching { repository.loadFollowProfiles(userId, true) }.getOrDefault(emptyList())
                                     isLoadingFollowProfiles = false
                                 }
+                            }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(followerCount.toString(), color = AcesColors.TextPrimary,
+                                    fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Followers", color = ProfileMuted, fontSize = 10.sp)
                             }
-                            ProfileStat(followingCount, "Following") {
+                            Column(Modifier.weight(1f).clickable {
                                 followDialogTitle = "Following"
                                 isLoadingFollowProfiles = true
                                 scope.launch {
                                     followDialogProfiles = runCatching { repository.loadFollowProfiles(userId, false) }.getOrDefault(emptyList())
                                     isLoadingFollowProfiles = false
                                 }
+                            }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(followingCount.toString(), color = AcesColors.TextPrimary,
+                                    fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Following", color = ProfileMuted, fontSize = 10.sp)
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
