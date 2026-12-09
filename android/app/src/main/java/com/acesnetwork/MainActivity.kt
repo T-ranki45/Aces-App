@@ -377,6 +377,7 @@ private fun AcesNetworkApp(onDownloadUpdate: (AppUpdate) -> Unit) {
                                 feedRepository = remember(supabaseClient) { FeedRepository(supabaseClient) },
                                 userId = session.user!!.id,
                                 email = session.user?.email.orEmpty(),
+                                onCommunityChanged = { communityPreference = it },
                                 onSignOut = {
                                     scope.launch {
                                         try {
