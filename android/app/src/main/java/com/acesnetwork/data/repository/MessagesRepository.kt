@@ -37,7 +37,8 @@ data class DmInboxConversation(
     val contactName: String,
     val username: String?,
     val lastMessage: String,
-    val lastMessageAt: String
+    val lastMessageAt: String,
+    val hasUnread: Boolean
 )
 
 @Serializable
@@ -110,7 +111,10 @@ class MessagesRepository(private val supabase: SupabaseClient) {
                     ?: profile?.username ?: "Aces member",
                 username = profile?.username,
                 lastMessage = latest?.body ?: "Start a conversation",
-                lastMessageAt = latest?.createdAt ?: ""
+                lastMessageAt = latest?.createdAt ?: "",
+                hasUnread = latest != null &&
+                    latest.senderId != uid &&
+                    (membership.lastReadAt == null || latest.createdAt > membership.lastReadAt)
             )
         }
         return conversations.sortedByDescending { it.lastMessageAt }
