@@ -434,17 +434,6 @@ fun ProfileScreen(
                     }
                 }
                 }
-            } else {
-            Surface(color = ProfilePanel, shape = ProfileShape,
-                modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, ProfileShape)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("PROFILE SNAPSHOT", color = AcesColors.PurpleSoft, fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-                    Text("Your details, your identity.", color = AcesColors.TextPrimary,
-                        fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text("Use Edit profile to update your bio, links, title and personal details.",
-                        color = ProfileMuted, fontSize = 11.sp, lineHeight = 16.sp)
-                }
             }
         }
 
@@ -459,60 +448,57 @@ fun ProfileScreen(
     val remainingDays = joinedAtMillis?.let {
         (((30L * 24 * 60 * 60 * 1000) - (System.currentTimeMillis() - it)).coerceAtLeast(0L) / (24 * 60 * 60 * 1000)).toInt()
     } ?: 0
-    Surface(color = ProfilePanel, shape = ProfileShape,
-        modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, ProfileShape)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+    // Community identity is part of the profile header; keep management compact.
+    Surface(color = AcesColors.Purple.copy(alpha = .10f), shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Purple.copy(alpha = .32f), RoundedCornerShape(18.dp))) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("YOUR COMMUNITY", color = AcesColors.PurpleSoft, fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
-                    Text(preference.ifBlank { "Choose your world" }, color = AcesColors.TextPrimary,
-                        fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("Your Aces world shapes your feed and community.", color = ProfileMuted, fontSize = 10.sp)
+                Text(communityOptions.firstOrNull { it.first == preference }?.second ?: "✦", fontSize = 20.sp)
+                Spacer(Modifier.size(10.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("${preference.ifBlank { "Aces" }} Guild", color = AcesColors.TextPrimary,
+                        fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Your community identity", color = ProfileMuted, fontSize = 10.sp)
                 }
                 TextButton(onClick = { showCommunityManager = !showCommunityManager }) {
-                    Text(if (showCommunityManager) "Done" else "Manage", color = AcesColors.PurpleSoft,
-                        fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text(if (showCommunityManager) "Done" else "Manage",
+                        color = AcesColors.PurpleSoft, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 }
             }
             if (showCommunityManager) {
-            communityOptions.forEach { (name, icon, subtitle) ->
-                val selected = preference == name
-                val locked = remainingDays > 0 && !selected
-                Surface(
-                    color = if (selected) AcesColors.Purple.copy(alpha = .16f) else AcesColors.BackgroundElevated,
-                    shape = RoundedCornerShape(15.dp),
-                    modifier = Modifier.fillMaxWidth()
-                        .border(if (selected) 1.5.dp else 1.dp,
-                            if (selected) AcesColors.PurpleBright else AcesColors.Border, RoundedCornerShape(15.dp))
-                        .clickable(enabled = !locked) { preference = name }
-                ) {
-                    Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                        Text(icon, fontSize = 23.sp)
-                        Column(Modifier.weight(1f)) {
-                            Text(name, color = AcesColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            Text(subtitle, color = ProfileMuted, fontSize = 10.sp)
+                communityOptions.forEach { (name, icon, subtitle) ->
+                    val selected = preference == name
+                    val locked = remainingDays > 0 && !selected
+                    Surface(color = if (selected) AcesColors.Purple.copy(alpha = .16f) else AcesColors.BackgroundElevated,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().border(1.dp,
+                            if (selected) AcesColors.PurpleBright else AcesColors.Border, RoundedCornerShape(14.dp))
+                            .clickable(enabled = !locked) { preference = name }) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(icon, fontSize = 21.sp)
+                            Spacer(Modifier.size(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(name, color = AcesColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(subtitle, color = ProfileMuted, fontSize = 10.sp)
+                            }
+                            Text(if (selected) "SELECTED" else if (locked) "LOCKED" else "CHOOSE",
+                                color = if (selected) AcesColors.PurpleSoft else ProfileMuted,
+                                fontSize = 8.sp, fontWeight = FontWeight.Bold)
                         }
-                        Text(when { selected -> "SELECTED"; locked -> "LOCKED"; else -> "CHOOSE" },
-                            color = if (selected) AcesColors.PurpleSoft else ProfileMuted,
-                            fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
                     }
                 }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Show my community on profile", color = AcesColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Let people see which Aces world you belong to.", color = ProfileMuted, fontSize = 10.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Show community on profile", color = AcesColors.TextPrimary,
+                            fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Let others see your Aces world.", color = ProfileMuted, fontSize = 10.sp)
+                    }
+                    androidx.compose.material3.Switch(checked = preferenceEnabled,
+                        onCheckedChange = { preferenceEnabled = it })
                 }
-                androidx.compose.material3.Switch(checked = preferenceEnabled, onCheckedChange = { preferenceEnabled = it })
-            }
-            if (remainingDays > 0) {
-                Text("Community changes are locked for $remainingDays more day(s). You can still update your other profile details.",
+                if (remainingDays > 0) Text("Community changes locked for $remainingDays more day(s).",
                     color = AcesColors.PurpleSoft, fontSize = 10.sp)
-            } else {
-                Text("A 30-day membership period starts when you change communities.", color = ProfileMuted, fontSize = 10.sp)
-            }
             }
         }
     }
