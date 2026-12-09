@@ -310,7 +310,8 @@ fun ProfileScreen(
                 }
             }
 
-            if (isEditingProfile) Surface(color = ProfilePanel, shape = ProfileShape,
+            if (isEditingProfile) {
+                Surface(color = ProfilePanel, shape = ProfileShape,
                 modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, ProfileShape)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -393,8 +394,8 @@ fun ProfileScreen(
                         Text(if (isSaving) "Saving changes…" else "Save profile")
                     }
                 }
-            }
-        } else {
+                }
+            } else {
             Surface(color = ProfilePanel, shape = ProfileShape,
                 modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, ProfileShape)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
