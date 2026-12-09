@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.acesnetwork.core.ui.theme.AcesColors
 import com.acesnetwork.data.repository.DirectMessageRecord
+import com.acesnetwork.data.repository.DmInboxConversation
 import com.acesnetwork.data.repository.MessagesRepository
 import kotlinx.coroutines.launch
 
@@ -57,7 +60,23 @@ fun MessagesScreen(repository: MessagesRepository, currentUserId: String) {
     var contactName by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var inboxLoading by remember { mutableStateOf(true) }
+    val inbox = remember { mutableStateListOf<DmInboxConversation>() }
     val messages = remember { mutableStateListOf<DirectMessageRecord>() }
+
+    fun refreshInbox() {
+        scope.launch {
+            inboxLoading = true
+            runCatching { repository.loadInbox() }
+                .onSuccess { conversations -> inbox.clear(); inbox.addAll(conversations) }
+                .onFailure { error = it.message ?: "Unable to load conversations." }
+            inboxLoading = false
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(repository, currentUserId) {
+        refreshInbox()
+    }
 
     fun refresh() {
         val id = threadId ?: return
@@ -100,6 +119,58 @@ fun MessagesScreen(repository: MessagesRepository, currentUserId: String) {
         Spacer(Modifier.height(14.dp))
 
         if (threadId == null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Recent conversations", color = AcesColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                TextButton(onClick = { refreshInbox() }) { Text("Refresh", color = AcesColors.PurpleSoft) }
+            }
+            if (inboxLoading) {
+                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = AcesColors.PurpleSoft)
+                }
+            } else if (inbox.isNotEmpty()) {
+                LazyColumn(
+                    modifier = Modifier.weight(1f, fill = false).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(inbox, key = { it.threadId }) { conversation ->
+                        Surface(
+                            color = MessagePanel,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth()
+                                .border(1.dp, AcesColors.Border, RoundedCornerShape(16.dp))
+                                .clickable {
+                                    threadId = conversation.threadId
+                                    contactName = conversation.contactName
+                                    refresh()
+                                }
+                        ) {
+                            Row(
+                                Modifier.padding(13.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    Modifier.size(42.dp).background(
+                                        Brush.linearGradient(listOf(AcesColors.Purple, AcesColors.Indigo)),
+                                        CircleShape
+                                    ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(conversation.contactName.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold)
+                                }
+                                Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                                    Text(conversation.contactName, color = AcesColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(conversation.username?.let { "@$it" } ?: "Aces member", color = MessageMuted, fontSize = 10.sp)
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(conversation.lastMessage, color = MessageMuted, fontSize = 11.sp, maxLines = 1)
+                                }
+                                Text("›", color = AcesColors.PurpleSoft, fontSize = 24.sp)
+                            }
+                        }
+                    }
+                }
+            } else {
+                Text("No conversations yet. Start one below.", color = MessageMuted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 8.dp))
+            }
             Surface(color = MessagePanel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth().border(1.dp, AcesColors.Border, RoundedCornerShape(22.dp))) {
                 Column(Modifier.padding(17.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -130,6 +201,7 @@ fun MessagesScreen(repository: MessagesRepository, currentUserId: String) {
                                     val contact = repository.findUser(username)
                                     threadId = repository.createOrGetThread(contact.id)
                                     contactName = contact.displayName
+                                    refreshInbox()
                                     refresh()
                                 } catch (e: Exception) {
                                     error = e.message ?: "Could not start conversation."
@@ -147,7 +219,7 @@ fun MessagesScreen(repository: MessagesRepository, currentUserId: String) {
                     Text(contactName, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                     Text("End-to-end account access is enforced by Supabase RLS", color = MessageMuted, fontSize = 10.sp)
                 }
-                TextButton(onClick = { threadId = null; messages.clear(); error = null }) { Text("Back") }
+                TextButton(onClick = { threadId = null; messages.clear(); error = null; refreshInbox() }) { Text("Back") }
                 TextButton(onClick = { refresh() }) { Text("Refresh") }
             }
             Spacer(Modifier.height(10.dp))
