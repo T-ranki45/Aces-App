@@ -50,13 +50,14 @@
 - Updated auth, profile and messaging screens to use the shared ACES palette.
 - Added profile avatar and cover image selection, 5 MB image validation, uploads to the private `aces-avatars` bucket, profile-path persistence and signed-URL rendering. The profile screen is vertically scrollable for smaller devices. Follower and following lists load linked member profiles from Supabase.
 - Added an author-scoped feed query and a native profile activity section that displays the user's latest 30 posts, media previews, like totals and comment totals.
-- Redesigned Explore as a dedicated Add Friends discovery screen with searchable profiles, Discover/Following filters, real Supabase follow/unfollow actions, dismissible suggestions and Android share-sheet invitations. Navigation label is now Friends. Added a dedicated `friend_requests` table with sender/recipient-scoped RLS, pending-pair uniqueness, recipient-only response permissions and response timestamps. Android now sends requests, displays an Added Me inbox preview and accepts/declines requests; accepting a request is intentionally separate from following.
+- Redesigned Explore as a dedicated Add Friends discovery screen with searchable profiles, Discover/Following filters, real Supabase follow/unfollow actions, dismissible suggestions and Android share-sheet invitations. Navigation label is now Friends. Added a dedicated `friend_requests` table with sender/recipient-scoped RLS, pending-pair uniqueness, recipient-only response permissions and response timestamps. Android now sends requests, displays an Added Me inbox preview, accepts/declines requests, lists accepted Friends and lets either party end an accepted friendship. Ending a friendship marks the accepted request cancelled; it does not alter the separate follow graph.
 - Fixed the Compose border import and Supabase Kotlin Storage upload call identified by CI.
 - Kept the web source and Firebase implementation intact. No Ace_Edu files were touched.
 
 ## Known gaps
 
 - The Following feed filter is implemented; other feed filters such as VIP still need a trusted VIP/verification source in the schema.
+- Add Friends now has Discover, Following and Friends filters. Accepted requests populate the Friends list; removing a friend closes the accepted relationship without silently changing follows.
 - Code posts, comment likes and post sharing are not yet complete in the native UI.
 - The native messages screen now has a participant-scoped recent conversation list, latest-message previews, local inbox search, unread badges derived from `last_read_at`, and automatic polling while the inbox/chat is open. True Supabase Realtime subscriptions remain.
 - Story media is displayed in an in-app viewer; story replies and reaction interactions still need implementation.
