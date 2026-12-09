@@ -129,6 +129,7 @@ fun ProfileScreen(
             profile.bannerPath?.let { bannerUrl = mediaRepository.createTemporaryReadUrl("aces-avatars", it) }
         } catch (exception: Exception) {
             error = exception.message ?: "Unable to load your profile."
+            isLoadingPosts = false
         } finally {
             isLoading = false
         }
