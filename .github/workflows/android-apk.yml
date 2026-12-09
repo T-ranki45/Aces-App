@@ -90,5 +90,5 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: Aces Network v0.1.${{ github.run_number }}
           generate_release_notes: true
-          make_latest: true
+          make_latest: false
           files: android/app/build/outputs/apk/release/aces-network-update.apk
