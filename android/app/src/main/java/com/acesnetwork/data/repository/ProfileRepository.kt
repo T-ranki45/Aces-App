@@ -17,7 +17,10 @@ data class AccountProfile(
     @SerialName("display_name") val displayName: String = "",
     val bio: String = "",
     @SerialName("avatar_path") val avatarPath: String? = null,
-    @SerialName("banner_path") val bannerPath: String? = null
+    @SerialName("banner_path") val bannerPath: String? = null,
+    val preference: String = "Gaming",
+    @SerialName("preference_enabled") val preferenceEnabled: Boolean = true,
+    @SerialName("preference_joined_at") val preferenceJoinedAt: String? = null
 )
 
 class ProfileRepository(private val supabase: SupabaseClient) {
@@ -72,8 +75,9 @@ class ProfileRepository(private val supabase: SupabaseClient) {
         }
     }
 
-    suspend fun update(userId: String, displayName: String, username: String, bio: String) {
+    suspend fun update(userId: String, displayName: String, username: String, bio: String, preference: String, preferenceEnabled: Boolean) {
         require(displayName.isNotBlank()) { "Display name cannot be empty." }
+        require(preference in setOf("Gaming", "Developers", "Crypto", "Novels & Study", "Latest News")) { "Choose a valid Aces community." }
         require(username.matches(Regex("^[A-Za-z0-9_]{3,24}$"))) {
             "Username must be 3–24 characters and use only letters, numbers or underscores."
         }
@@ -81,6 +85,8 @@ class ProfileRepository(private val supabase: SupabaseClient) {
         supabase.from("profiles").update({
             set("display_name", displayName.trim())
             set("bio", bio.trim())
+            set("preference", preference)
+            set("preference_enabled", preferenceEnabled)
         }) {
             filter { eq("id", userId) }
         }
