@@ -33,7 +33,7 @@
 | Home/feed | HomeView, StoryTray, PostCard, PostComposerModal | Supabase feed, text and image posts, private media upload/rendering, poll creation/voting/results, likes, comments and bookmarks; in-app story viewer; For You and Following filters | Code posts, share links, menus, media galleries and realtime refresh |
 | Explore | ExploreView | Supabase profile discovery and follow/unfollow wired | Post/server search, recommendations and richer profile cards |
 | Servers | ServersView | Supabase server discovery, join, channels and channel messaging wired | Create/manage channels, realtime, reactions, attachments and moderation |
-| Direct messages | MessagesView | Supabase thread creation, participant-scoped recent conversation inbox, latest-message previews, message send/read wired | Search/filter conversations, realtime, media, reactions and delivery state |
+| Direct messages | MessagesView | Supabase thread creation, participant-scoped inbox, latest-message previews, inbox search by name/username/message, unread badges from participant read timestamps, message send/read wired | Realtime, media, reactions and delivery state |
 | Profile | ProfileView, ProfileSwitcherModal | Supabase profile load/update and sign-out wired | Avatar/banner upload, follow graph, posts, badges, profile switching and account settings |
 | Notifications | Web notification affordances | Supabase-backed notification list and mark-read panel added | Actor context, deep links, realtime updates and push-token lifecycle |
 | Installation/update | InstallAppModal | Debug APK workflow and update foundation exist | Latest APK build verification, release signing continuity, update recovery and real-device installation test |
@@ -55,7 +55,7 @@
 
 - The Following feed filter is implemented; other feed filters such as VIP still need a trusted VIP/verification source in the schema.
 - Code posts, comment likes and post sharing are not yet complete in the native UI.
-- The native messages screen now has a participant-scoped recent conversation list and latest-message previews; conversation search/filter and realtime updates remain.
+- The native messages screen now has a participant-scoped recent conversation list, latest-message previews, local inbox search, and unread badges derived from the signed-in participant's `last_read_at` value; realtime updates remain.
 - Story media is displayed in an in-app viewer; story replies and reaction interactions still need implementation.
 - Push delivery and device-token registration are not yet wired.
 - Web still uses Firebase while Android uses Supabase. A shared-backend cutover and any existing-data migration are separate work and must be validated before switching the website.
