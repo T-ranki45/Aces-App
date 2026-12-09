@@ -12,11 +12,12 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class CommunityServerRecord(
     val id: String,
-    @SerialName("owner_id") val ownerId: String,
+    @SerialName("owner_id") val ownerId: String?,
     val name: String,
     val description: String = "",
     @SerialName("icon_path") val iconPath: String? = null,
     @SerialName("is_discoverable") val isDiscoverable: Boolean = true,
+    @SerialName("community_key") val communityKey: String? = null,
     @SerialName("created_at") val createdAt: String
 )
 
@@ -137,6 +138,12 @@ class CommunityRepository(private val supabase: SupabaseClient) {
             order("created_at", Order.DESCENDING)
             limit(50)
         }.decodeList()
+
+    suspend fun loadCommunityServer(preference: String): CommunityServerRecord? =
+        supabase.from("servers").select {
+            filter { eq("community_key", preference) }
+            limit(1)
+        }.decodeList<CommunityServerRecord>().firstOrNull()
 
     suspend fun loadMyServerMemberships(): List<ServerMemberRecord> =
         supabase.from("server_members").select {
