@@ -69,6 +69,15 @@ fun ProfileScreen(
     var displayName by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var bio by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("") }
+    var website by remember { mutableStateOf("") }
+    var location by remember { mutableStateOf("") }
+    var pronouns by remember { mutableStateOf("") }
+    var statusMessage by remember { mutableStateOf("") }
+    var themeColor by remember { mutableStateOf("purple") }
+    var github by remember { mutableStateOf("") }
+    var twitter by remember { mutableStateOf("") }
+    var discord by remember { mutableStateOf("") }
     var preference by remember { mutableStateOf("Gaming") }
     var preferenceEnabled by remember { mutableStateOf(true) }
     var preferenceJoinedAt by remember { mutableStateOf<String?>(null) }
@@ -118,6 +127,15 @@ fun ProfileScreen(
             displayName = profile.displayName
             username = profile.username.orEmpty()
             bio = profile.bio
+            title = profile.title
+            website = profile.website
+            location = profile.location
+            pronouns = profile.pronouns
+            statusMessage = profile.statusMessage
+            themeColor = profile.themeColor
+            github = profile.github
+            twitter = profile.twitter
+            discord = profile.discord
             preference = profile.preference
             preferenceEnabled = profile.preferenceEnabled
             preferenceJoinedAt = profile.preferenceJoinedAt
@@ -216,6 +234,12 @@ fun ProfileScreen(
                         }
                         Text(displayName.ifBlank { "Aces member" }, color = AcesColors.TextPrimary,
                             fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        if (title.isNotBlank()) Text(title, color = ProfileMuted, fontSize = 11.sp)
+                        if (statusMessage.isNotBlank()) Text("“$statusMessage”", color = AcesColors.TextPrimary, fontSize = 11.sp)
+                        if (pronouns.isNotBlank() || location.isNotBlank()) {
+                            Text(listOf(pronouns, location).filter { it.isNotBlank() }.joinToString("  ·  "),
+                                color = ProfileMuted, fontSize = 10.sp)
+                        }
                         Text(username.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "Choose a username",
                             color = ProfileAccent, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                         Row(
@@ -271,6 +295,45 @@ fun ProfileScreen(
                     OutlinedTextField(value = bio, onValueChange = { if (it.length <= 300) bio = it },
                         modifier = Modifier.fillMaxWidth(), label = { Text("About you") },
                         minLines = 3, maxLines = 5)
+                    OutlinedTextField(value = title, onValueChange = { title = it.take(60) },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Title / what you do") }, singleLine = true)
+                    OutlinedTextField(value = statusMessage, onValueChange = { statusMessage = it.take(100) },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Status message") }, singleLine = true)
+                    OutlinedTextField(value = pronouns, onValueChange = { pronouns = it.take(24) },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Pronouns (optional)") }, singleLine = true)
+                    OutlinedTextField(value = location, onValueChange = { location = it.take(80) },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Location (optional)") }, singleLine = true)
+                    OutlinedTextField(value = website, onValueChange = { website = it.take(160) },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Website") }, singleLine = true)
+                    Text("PROFILE ACCENT", color = AcesColors.PurpleSoft, fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        listOf("cyan", "purple", "emerald", "amber", "rose").forEach { accent ->
+                            val tint = when (accent) {
+                                "cyan" -> Color(0xFF22D3EE)
+                                "emerald" -> Color(0xFF34D399)
+                                "amber" -> Color(0xFFFBBF24)
+                                "rose" -> Color(0xFFFB7185)
+                                else -> Color(0xFFA78BFA)
+                            }
+                            Surface(color = tint, shape = CircleShape,
+                                modifier = Modifier.size(34.dp).border(if (themeColor == accent) 3.dp else 1.dp,
+                                    if (themeColor == accent) Color.White else tint.copy(alpha = .45f), CircleShape)
+                                    .clickable { themeColor = accent }) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (themeColor == accent) Text("✓", color = Color(0xFF111118), fontWeight = FontWeight.Black)
+                                }
+                            }
+                        }
+                    }
+                    Text("SOCIAL LINKS", color = AcesColors.PurpleSoft, fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    OutlinedTextField(value = github, onValueChange = { github = it.take(120) },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("GitHub username or URL") }, singleLine = true)
+                    OutlinedTextField(value = twitter, onValueChange = { twitter = it.take(120) },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("X / Twitter username or URL") }, singleLine = true)
+                    OutlinedTextField(value = discord, onValueChange = { discord = it.take(80) },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Discord username") }, singleLine = true)
                     Text("Your email is protected and managed through account settings.",
                         color = ProfileMuted, fontSize = 10.sp)
                     Button(onClick = {
@@ -279,7 +342,10 @@ fun ProfileScreen(
                             error = null
                             notice = null
                             try {
-                                repository.update(userId, displayName, username, bio, preference, preferenceEnabled)
+                                repository.update(
+                                    userId, displayName, username, bio, preference, preferenceEnabled,
+                                    title, website, location, pronouns, statusMessage, themeColor, github, twitter, discord
+                                )
                                 onCommunityChanged(preference)
                                 notice = "Profile changes saved."
                             } catch (exception: Exception) {
