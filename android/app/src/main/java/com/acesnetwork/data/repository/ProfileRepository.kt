@@ -16,7 +16,8 @@ data class AccountProfile(
     val username: String? = null,
     @SerialName("display_name") val displayName: String = "",
     val bio: String = "",
-    @SerialName("avatar_path") val avatarPath: String? = null
+    @SerialName("avatar_path") val avatarPath: String? = null,
+    @SerialName("banner_path") val bannerPath: String? = null
 )
 
 class ProfileRepository(private val supabase: SupabaseClient) {
@@ -26,6 +27,20 @@ class ProfileRepository(private val supabase: SupabaseClient) {
             limit(1)
         }.decodeList<AccountProfile>().firstOrNull()
             ?: error("Your profile is not ready yet. Please try again later.")
+    }
+
+    suspend fun updateAvatar(userId: String, objectPath: String) {
+        require(objectPath.startsWith("$userId/")) { "That avatar does not belong to this account." }
+        supabase.from("profiles").update({ set("avatar_path", objectPath) }) {
+            filter { eq("id", userId) }
+        }
+    }
+
+    suspend fun updateBanner(userId: String, objectPath: String) {
+        require(objectPath.startsWith("$userId/")) { "That banner does not belong to this account." }
+        supabase.from("profiles").update({ set("banner_path", objectPath) }) {
+            filter { eq("id", userId) }
+        }
     }
 
     suspend fun update(userId: String, displayName: String, username: String, bio: String) {
