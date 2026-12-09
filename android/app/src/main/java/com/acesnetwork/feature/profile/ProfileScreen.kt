@@ -1,5 +1,14 @@
 package com.acesnetwork.feature.profile
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import com.acesnetwork.data.repository.MediaStorageRepository
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +55,7 @@ private val ProfileShape = RoundedCornerShape(24.dp)
 @Composable
 fun ProfileScreen(
     repository: ProfileRepository,
+    mediaRepository: MediaStorageRepository,
     userId: String,
     email: String,
     onSignOut: () -> Unit
@@ -56,8 +66,31 @@ fun ProfileScreen(
     var isLoading by remember { mutableStateOf(true) }
     var isSaving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var notice by remember { mutableStateOf<String?>(null) }
+    var avatarUrl by remember { mutableStateOf<String?>(null) }
+    var bannerUrl by remember { mutableStateOf<String?>(null) }
+    var isUploadingMedia by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
+    fun uploadProfileImage(uri: Uri?, isAvatar: Boolean) {
+        if (uri == null) return
+        scope.launch {
+            isUploadingMedia = true
+            error = null
+            try {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Could not read image.")
+                require(bytes.size <= 5 * 1024 * 1024) { "Choose an image smaller than 5 MB." }
+                val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                require(mime.startsWith("image/")) { "Please select an image." }
+                val path = mediaRepository.uploadAvatar(if (isAvatar) "avatar.jpg" else "banner.jpg", bytes, mime)
+                if (isAvatar) { repository.updateAvatar(userId, path); avatarUrl = mediaRepository.createTemporaryReadUrl("aces-avatars", path) }
+                else { repository.updateBanner(userId, path); bannerUrl = mediaRepository.createTemporaryReadUrl("aces-avatars", path) }
+                notice = if (isAvatar) "Profile photo updated." else "Profile cover updated."
+            } catch (exception: Exception) { error = exception.message ?: "Image upload failed." }
+            finally { isUploadingMedia = false }
+        }
+    }
+    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uploadProfileImage(it, true) }
+    val bannerPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uploadProfileImage(it, false) }
 
     LaunchedEffect(repository, userId) {
         isLoading = true
@@ -66,6 +99,8 @@ fun ProfileScreen(
             displayName = profile.displayName
             username = profile.username.orEmpty()
             bio = profile.bio
+            profile.avatarPath?.let { avatarUrl = mediaRepository.createTemporaryReadUrl("aces-avatars", it) }
+            profile.bannerPath?.let { bannerUrl = mediaRepository.createTemporaryReadUrl("aces-avatars", it) }
         } catch (exception: Exception) {
             error = exception.message ?: "Unable to load your profile."
         } finally {
@@ -75,7 +110,7 @@ fun ProfileScreen(
 
     Column(
         modifier = Modifier.fillMaxSize().background(AcesColors.Background)
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+            .padding(horizontal = 18.dp, vertical = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("YOUR SPACE", color = ProfileAccent, fontSize = 10.sp,
