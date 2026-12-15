@@ -185,13 +185,6 @@ fun ProfileScreen(
             .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = { showSettings = true }) {
-                Text("⚙  Settings", color = AcesColors.PurpleSoft, fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold)
-            }
-        }
-
         if (isLoading) {
             Box(Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = ProfileAccent)
@@ -203,7 +196,7 @@ fun ProfileScreen(
             ) {
                 Column {
                     Box(
-                        Modifier.fillMaxWidth().height(156.dp).background(
+                        Modifier.fillMaxWidth().height(116.dp).background(
                             Brush.linearGradient(listOf(
                                 AcesColors.Purple.copy(alpha = .86f),
                                 AcesColors.Indigo.copy(alpha = .72f),
@@ -218,9 +211,24 @@ fun ProfileScreen(
                         Box(Modifier.fillMaxSize().background(
                             Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .36f)))
                         ))
-                        Text("ACES NETWORK", color = Color.White.copy(alpha = .8f),
-                            fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
-                            modifier = Modifier.align(Alignment.TopStart).padding(16.dp))
+                        Row(
+                            modifier = Modifier.align(Alignment.TopStart).fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("ACES NETWORK", color = Color.White.copy(alpha = .92f),
+                                fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp,
+                                modifier = Modifier.weight(1f))
+                            Surface(
+                                color = Color.Black.copy(alpha = .52f),
+                                shape = CircleShape,
+                                modifier = Modifier.border(1.dp, Color.White.copy(alpha = .16f), CircleShape)
+                                    .clickable { showSettings = true }
+                            ) {
+                                Text("⚙", color = Color.White, fontSize = 14.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+                            }
+                        }
                         Surface(
                             color = Color.Black.copy(alpha = .42f), shape = RoundedCornerShape(30.dp),
                             modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp)
@@ -232,11 +240,11 @@ fun ProfileScreen(
                         }
                     }
                     Column(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 14.dp)) {
-                        Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.TopCenter) {
+                        Box(Modifier.fillMaxWidth().height(52.dp), contentAlignment = Alignment.TopCenter) {
                             Surface(
                                 color = AcesColors.BackgroundElevated,
                                 shape = CircleShape,
-                                modifier = Modifier.offset(y = (-42).dp).size(88.dp)
+                                modifier = Modifier.offset(y = (-48).dp).size(96.dp)
                                     .border(4.dp, ProfilePanel, CircleShape)
                                     .border(2.dp, profileAccentColor.copy(alpha = .85f), CircleShape)
                             ) {
@@ -258,13 +266,16 @@ fun ProfileScreen(
                                 color = profileAccentColor, fontSize = 10.sp)
                         }
                         Text(displayName.ifBlank { "Aces member" }, color = AcesColors.TextPrimary,
-                            fontWeight = FontWeight.ExtraBold, fontSize = 21.sp,
+                            fontWeight = FontWeight.ExtraBold, fontSize = 23.sp,
                             modifier = Modifier.fillMaxWidth(),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        Text(username.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "Choose a username",
-                            color = ProfileMuted, fontSize = 12.sp,
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(username.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "Choose a username",
+                                color = ProfileMuted, fontSize = 12.sp,
                             modifier = Modifier.fillMaxWidth(),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
                         if (title.isNotBlank()) {
                             Text(title, color = profileAccentColor, fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
